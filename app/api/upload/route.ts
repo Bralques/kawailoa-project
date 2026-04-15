@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
+import { createClient } from "@supabase/supabase-js"
 import path from "path"
-import { promises as fs } from "fs"
 
 export const runtime = "nodejs"
 
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json({ error: "Arquivo muito grande" }, { status: 413 })
+      return NextResponse.json({ error: "Arquivo muito grande (max 20MB)" }, { status: 413 })
     }
 
     if (kind === "pdf") {
@@ -55,21 +55,40 @@ export async function POST(req: Request) {
       }
     }
 
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (!supabaseUrl || !supabaseKey) {
+      return NextResponse.json({ error: "Supabase não configurado" }, { status: 500 })
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey)
+
     const dir = kind === "pdf" ? "pdfs" : "images"
     const ext = extFromFile(file) || (kind === "pdf" ? ".pdf" : "")
     const base = safeBaseName(file.name || (kind === "pdf" ? "catalogo" : "imagem")) || (kind === "pdf" ? "catalogo" : "imagem")
     const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const fileName = `${base}-${unique}${ext}`
+    const storagePath = `${dir}/${fileName}`
 
-    const relUrl = `/uploads/${dir}/${fileName}`
-    const absPath = path.join(process.cwd(), "public", "uploads", dir, fileName)
-
-    await fs.mkdir(path.dirname(absPath), { recursive: true })
     const buf = Buffer.from(await file.arrayBuffer())
-    await fs.writeFile(absPath, buf)
+
+    const { error: uploadError } = await supabase.storage
+      .from("uploads")
+      .upload(storagePath, buf, {
+        contentType: file.type,
+        upsert: false,
+      })
+
+    if (uploadError) {
+      return NextResponse.json({ error: uploadError.message }, { status: 500 })
+    }
+
+    const { data: publicData } = supabase.storage
+      .from("uploads")
+      .getPublicUrl(storagePath)
 
     return NextResponse.json({
-      url: relUrl,
+      url: publicData.publicUrl,
       fileName,
       originalName: file.name,
       mimeType: file.type,
@@ -80,4 +99,3 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
-
