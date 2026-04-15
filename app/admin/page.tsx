@@ -36,6 +36,7 @@ import {
 import {
   getCatalogs, addCatalog, deleteCatalog, type CatalogItem,
 } from "@/lib/catalogs"
+import { supabase } from "@/lib/supabase"
 import type { LucideIcon } from "lucide-react"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -128,13 +129,30 @@ export default function AdminPage() {
 
   // ── Catalog handlers ───────────────────────────────────────────────────────
   const uploadFile = async (kind: "image" | "pdf", file: File) => {
-    const fd = new FormData()
-    fd.append("kind", kind)
-    fd.append("file", file)
-    const res = await fetch("/api/upload", { method: "POST", body: fd })
-    const data = await res.json()
-    if (!res.ok) throw new Error(data?.error || "Falha no upload")
-    return data as { url: string; fileName: string; originalName: string }
+    const MAX = 50 * 1024 * 1024
+    if (file.size > MAX) throw new Error("Arquivo muito grande (max 50MB)")
+
+    const dir = kind === "pdf" ? "pdfs" : "images"
+    const ext = file.name.includes(".") ? file.name.split(".").pop() : kind === "pdf" ? "pdf" : "jpg"
+    const base = file.name
+      .replace(/\.[^/.]+$/, "")
+      .normalize("NFKD")
+      .replace(/[^\w.-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || kind
+    const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const fileName = `${base}-${unique}.${ext}`
+    const storagePath = `${dir}/${fileName}`
+
+    const { error } = await supabase.storage
+      .from("uploads")
+      .upload(storagePath, file, { contentType: file.type, upsert: false })
+
+    if (error) throw new Error(error.message)
+
+    const { data: pub } = supabase.storage.from("uploads").getPublicUrl(storagePath)
+    return { url: pub.publicUrl, fileName, originalName: file.name }
   }
 
   const handleCatalogFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
