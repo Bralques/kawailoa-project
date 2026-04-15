@@ -69,6 +69,26 @@ export async function addCatalog(
   return rowToCatalog(row as CatalogRow)
 }
 
+export async function updateCatalog(
+  id: string,
+  data: Partial<Omit<CatalogItem, "id" | "createdAt">>
+): Promise<CatalogItem | null> {
+  const payload: Partial<CatalogRow> = {}
+  if (data.brand !== undefined) payload.brand = data.brand
+  if (data.title !== undefined) payload.title = data.title
+  if (data.description !== undefined) payload.description = data.description
+  if (data.fileUrl !== undefined) payload.file_url = data.fileUrl
+  if (data.fileName !== undefined) payload.file_name = data.fileName
+  const { data: row, error } = await supabase
+    .from("catalogs")
+    .update(payload)
+    .eq("id", id)
+    .select()
+    .single()
+  if (error) { console.error(error?.message ?? error); return null }
+  return rowToCatalog(row as CatalogRow)
+}
+
 export async function deleteCatalog(id: string): Promise<void> {
   const { error } = await supabase.from("catalogs").delete().eq("id", id)
   if (error) console.error(error?.message ?? error)

@@ -34,7 +34,7 @@ import {
   MATERIAL_TYPES, type MarketingMaterial, type MaterialType,
 } from "@/lib/marketing"
 import {
-  getCatalogs, addCatalog, deleteCatalog, type CatalogItem,
+  getCatalogs, addCatalog, updateCatalog, deleteCatalog, type CatalogItem,
 } from "@/lib/catalogs"
 import { supabase } from "@/lib/supabase"
 import type { LucideIcon } from "lucide-react"
@@ -63,6 +63,7 @@ export default function AdminPage() {
 
   // ── Catalog state ──────────────────────────────────────────────────────────
   const [catalogs, setCatalogs] = useState<CatalogItem[]>([])
+  const [editingCatalog, setEditingCatalog] = useState<CatalogItem | null>(null)
   const [selectedBrand, setSelectedBrand] = useState("")
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -166,12 +167,35 @@ export default function AdminPage() {
     finally { setIsUploadingCatalog(false) }
   }
 
+  const resetCatalogForm = () => {
+    setEditingCatalog(null)
+    setSelectedBrand(""); setTitle(""); setDescription(""); setFileUrl(""); setFileName("")
+  }
+
+  const loadCatalogForEdit = (catalog: CatalogItem) => {
+    setEditingCatalog(catalog)
+    setSelectedBrand(catalog.brand)
+    setTitle(catalog.title)
+    setDescription(catalog.description)
+    setFileUrl(catalog.fileUrl)
+    setFileName(catalog.fileName)
+  }
+
   const handleAddCatalog = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedBrand || !title || !fileUrl || !fileName) { alert("Preencha todos os campos obrigatórios"); return }
+
+    if (editingCatalog) {
+      await updateCatalog(editingCatalog.id, { brand: selectedBrand, title, description, fileUrl, fileName })
+      setCatalogs(await getCatalogs())
+      resetCatalogForm()
+      alert("Catálogo atualizado com sucesso!")
+      return
+    }
+
     await addCatalog({ brand: selectedBrand, title, description, fileUrl, fileName })
     setCatalogs(await getCatalogs())
-    setSelectedBrand(""); setTitle(""); setDescription(""); setFileUrl(""); setFileName("")
+    resetCatalogForm()
     alert("Catálogo adicionado com sucesso!")
   }
 
@@ -555,7 +579,11 @@ export default function AdminPage() {
               <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Gerenciar Catálogos</h2><p className="text-sm text-muted-foreground">Adicione e gerencie os catálogos das marcas</p></div>
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Upload className="h-4 w-4" />Adicionar Novo Catálogo</CardTitle></CardHeader>
+                  <CardHeader className="pb-3 pt-5 px-5">
+                    <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                      {editingCatalog ? <><Pencil className="h-4 w-4" />Editar Catálogo</> : <><Upload className="h-4 w-4" />Adicionar Novo Catálogo</>}
+                    </CardTitle>
+                  </CardHeader>
                   <CardContent className="px-5 pb-5">
                     <form onSubmit={handleAddCatalog} className="space-y-4">
                       <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label><Select value={selectedBrand} onValueChange={setSelectedBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione a marca" /></SelectTrigger><SelectContent>{BRANDS.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select></div>
@@ -563,14 +591,24 @@ export default function AdminPage() {
                       <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição (opcional)" rows={2} className="resize-none" /></div>
                       <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nome do Arquivo <span className="text-destructive">*</span></Label><Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Ex: catalogo-verao-2025.pdf" className="h-9" /></div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Arquivo PDF <span className="text-destructive">*</span></Label>
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                          Arquivo PDF {!editingCatalog && <span className="text-destructive">*</span>}
+                          {editingCatalog && <span className="text-muted-foreground font-normal normal-case tracking-normal">(deixe em branco para manter o atual)</span>}
+                        </Label>
                         <label className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingCatalog ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
                           <div className="flex flex-col items-center gap-1 text-muted-foreground"><FileText className="h-5 w-5" /><span className="text-xs font-medium">{fileUrl ? "PDF enviado ✓" : "Clique para selecionar o PDF"}</span>{fileUrl && <span className="text-[10px] text-green-600 font-semibold">Upload concluído</span>}</div>
                           <input type="file" accept="application/pdf" onChange={handleCatalogFileChange} disabled={isUploadingCatalog} className="hidden" />
                         </label>
                         {isUploadingCatalog && <p className="text-xs text-primary animate-pulse">Enviando PDF...</p>}
                       </div>
-                      <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white"><Upload className="mr-2 h-4 w-4" />Adicionar Catálogo</Button>
+                      <div className="flex gap-2">
+                        <Button type="submit" className="flex-1 bg-[#0F172A] hover:bg-[#1E293B] text-white">
+                          {editingCatalog ? <><Pencil className="mr-2 h-4 w-4" />Salvar Alterações</> : <><Upload className="mr-2 h-4 w-4" />Adicionar Catálogo</>}
+                        </Button>
+                        {editingCatalog && (
+                          <Button type="button" variant="outline" onClick={resetCatalogForm} className="shrink-0">Cancelar</Button>
+                        )}
+                      </div>
                     </form>
                   </CardContent>
                 </Card>
@@ -588,6 +626,7 @@ export default function AdminPage() {
                                 <div className="flex-1 min-w-0"><p className="font-medium text-sm text-[#0F172A] truncate">{catalog.title}</p><p className="text-xs text-muted-foreground truncate">{catalog.fileName}</p></div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   <Button variant="ghost" size="icon" className="h-7 w-7" asChild><a href={catalog.fileUrl} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" /></a></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => loadCatalogForEdit(catalog)}><Pencil className="h-3.5 w-3.5" /></Button>
                                   <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteCatalog(catalog.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                 </div>
                               </div>
