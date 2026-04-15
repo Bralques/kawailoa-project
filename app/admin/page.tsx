@@ -1,0 +1,816 @@
+"use client"
+
+import type React from "react"
+import Image from "next/image"
+import { AdminRoute } from "@/components/admin-route"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Upload, FileText, Trash2, ExternalLink, Plus, Package, ImageIcon,
+  X, Pencil, Search, Star, Tag, Layers, SlidersHorizontal,
+  Megaphone, BookOpen, Share2, Play, Palette, Link2,
+  Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
+} from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState, useEffect } from "react"
+import { logout } from "@/lib/auth"
+import {
+  BRANDS, CATEGORIES, getProducts, addProduct, deleteProduct,
+  updateProduct, formatPrice, type Product, type ProductVariation,
+} from "@/lib/products"
+import {
+  getClients, addClient, updateClient, deleteClient,
+  formatCnpj, maskCnpj, type Client,
+} from "@/lib/clients"
+import {
+  getMarketingMaterials, addMaterial, deleteMaterial,
+  MATERIAL_TYPES, type MarketingMaterial, type MaterialType,
+} from "@/lib/marketing"
+import {
+  getCatalogs, addCatalog, deleteCatalog, type CatalogItem,
+} from "@/lib/catalogs"
+import type { LucideIcon } from "lucide-react"
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+const MATERIAL_TYPE_CONFIG: Record<string, { icon: LucideIcon; color: string; bg: string }> = {
+  "Fotos de Produto": { icon: ImageIcon,  color: "text-blue-600",   bg: "bg-blue-50" },
+  "Campanha":         { icon: Megaphone,  color: "text-orange-600", bg: "bg-orange-50" },
+  "Lookbook":         { icon: BookOpen,   color: "text-violet-600", bg: "bg-violet-50" },
+  "Mídias Sociais":   { icon: Share2,     color: "text-pink-600",   bg: "bg-pink-50" },
+  "Vídeos":           { icon: Play,       color: "text-green-600",  bg: "bg-green-50" },
+  "Guia de Estilo":   { icon: Palette,    color: "text-teal-600",   bg: "bg-teal-50" },
+  "Outros":           { icon: FileText,   color: "text-slate-600",  bg: "bg-slate-50" },
+}
+
+// ─── Component ───────────────────────────────────────────────────────────────
+
+export default function AdminPage() {
+  const router = useRouter()
+
+  const handleLogout = () => {
+    logout()
+    router.push("/")
+  }
+
+  // ── Catalog state ──────────────────────────────────────────────────────────
+  const [catalogs, setCatalogs] = useState<CatalogItem[]>([])
+  const [selectedBrand, setSelectedBrand] = useState("")
+  const [title, setTitle] = useState("")
+  const [description, setDescription] = useState("")
+  const [fileUrl, setFileUrl] = useState("")
+  const [fileName, setFileName] = useState("")
+  const [isUploadingCatalog, setIsUploadingCatalog] = useState(false)
+
+  // ── Product state ──────────────────────────────────────────────────────────
+  const [products, setProducts] = useState<Product[]>([])
+  const [productSearch, setProductSearch] = useState("")
+  const [filterBrand, setFilterBrand] = useState("all")
+  const [filterCategory, setFilterCategory] = useState("all")
+  const [filterStock, setFilterStock] = useState("all")
+  const [filterFeatured, setFilterFeatured] = useState("all")
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [showProductForm, setShowProductForm] = useState(false)
+  const [pName, setPName] = useState("")
+  const [pBrand, setPBrand] = useState("")
+  const [pCategory, setPCategory] = useState("")
+  const [pDescription, setPDescription] = useState("")
+  const [pPrice, setPPrice] = useState("")
+  const [pImages, setPImages] = useState<string[]>([])
+  const [isUploadingImages, setIsUploadingImages] = useState(false)
+  const [pVariations, setPVariations] = useState<Omit<ProductVariation, "id">[]>([{ size: "", color: "", stock: 0 }])
+  const [pFeatured, setPFeatured] = useState(false)
+
+  // ── Marketing state ────────────────────────────────────────────────────────
+  const [materials, setMaterials] = useState<MarketingMaterial[]>([])
+  const [mBrand, setMBrand] = useState("")
+  const [mType, setMType] = useState<MaterialType | "">("")
+  const [mTitle, setMTitle] = useState("")
+  const [mDescription, setMDescription] = useState("")
+  const [mLink, setMLink] = useState("")
+  const [mCollection, setMCollection] = useState("")
+
+  // ── Clients state ──────────────────────────────────────────────────────────
+  const [clients, setClients] = useState<Client[]>([])
+  const [clientSearch, setClientSearch] = useState("")
+  const [showClientForm, setShowClientForm] = useState(false)
+  const [editingClient, setEditingClient] = useState<Client | null>(null)
+  const [cCompanyName, setCCompanyName] = useState("")
+  const [cCnpj, setCCnpj] = useState("")
+  const [cContactName, setCContactName] = useState("")
+  const [cEmail, setCEmail] = useState("")
+  const [cPhone, setCPhone] = useState("")
+  const [cActive, setCActive] = useState(true)
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    async function load() {
+      const [cats, prods, mats, cls] = await Promise.all([
+        getCatalogs(),
+        getProducts(),
+        getMarketingMaterials(),
+        getClients(),
+      ])
+      setCatalogs(cats)
+      setProducts(prods)
+      setMaterials(mats)
+      setClients(cls)
+    }
+    load()
+  }, [])
+
+  // ── Catalog handlers ───────────────────────────────────────────────────────
+  const uploadFile = async (kind: "image" | "pdf", file: File) => {
+    const fd = new FormData()
+    fd.append("kind", kind)
+    fd.append("file", file)
+    const res = await fetch("/api/upload", { method: "POST", body: fd })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data?.error || "Falha no upload")
+    return data as { url: string; fileName: string; originalName: string }
+  }
+
+  const handleCatalogFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ""
+    if (!file) return
+    setIsUploadingCatalog(true)
+    try {
+      const up = await uploadFile("pdf", file)
+      setFileUrl(up.url); setFileName(file.name)
+    } catch (err) { alert(err instanceof Error ? err.message : "Falha no upload") }
+    finally { setIsUploadingCatalog(false) }
+  }
+
+  const handleAddCatalog = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedBrand || !title || !fileUrl || !fileName) { alert("Preencha todos os campos obrigatórios"); return }
+    await addCatalog({ brand: selectedBrand, title, description, fileUrl, fileName })
+    setCatalogs(await getCatalogs())
+    setSelectedBrand(""); setTitle(""); setDescription(""); setFileUrl(""); setFileName("")
+    alert("Catálogo adicionado com sucesso!")
+  }
+
+  const handleDeleteCatalog = async (id: string) => {
+    if (confirm("Remover este catálogo?")) {
+      await deleteCatalog(id)
+      setCatalogs(await getCatalogs())
+    }
+  }
+
+  // ── Product handlers ───────────────────────────────────────────────────────
+  const resetProductForm = () => {
+    setPName(""); setPBrand(""); setPCategory(""); setPDescription(""); setPPrice("")
+    setPImages([]); setPVariations([{ size: "", color: "", stock: 0 }])
+    setPFeatured(false); setEditingProduct(null); setShowProductForm(false)
+  }
+
+  const loadProductForEdit = (product: Product) => {
+    setPName(product.name); setPBrand(product.brand); setPCategory(product.category)
+    setPDescription(product.description); setPPrice(product.price.toString())
+    setPImages(product.images); setPVariations(product.variations.map((v) => ({ size: v.size, color: v.color, stock: v.stock })))
+    setPFeatured(product.featured); setEditingProduct(product); setShowProductForm(true)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!pName || !pBrand || !pCategory || !pPrice) { alert("Preencha todos os campos obrigatórios"); return }
+    const validImages = pImages.filter((img) => img.trim() !== "")
+    const validVariations = pVariations.filter((v) => v.size.trim() !== "" || v.color.trim() !== "").map((v) => ({ ...v, id: Date.now().toString() + Math.random().toString(36).substring(2, 9) }))
+    if (validVariations.length === 0) { alert("Adicione pelo menos uma variação (tamanho/cor)"); return }
+    const payload = { name: pName, brand: pBrand, category: pCategory, description: pDescription, price: parseFloat(pPrice), images: validImages, variations: validVariations, featured: pFeatured }
+    if (editingProduct) { await updateProduct(editingProduct.id, payload) } else { await addProduct(payload) }
+    setProducts(await getProducts()); resetProductForm()
+    alert(editingProduct ? "Produto atualizado!" : "Produto adicionado!")
+  }
+
+  const handleDeleteProduct = async (id: string) => {
+    if (confirm("Remover este produto?")) { await deleteProduct(id); setProducts(await getProducts()) }
+  }
+
+  const handleProductImagesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []); e.target.value = ""
+    if (files.length === 0) return
+    setIsUploadingImages(true)
+    try {
+      const urls: string[] = []
+      for (const file of files) { const up = await uploadFile("image", file); urls.push(up.url) }
+      setPImages((prev) => [...prev, ...urls])
+    } catch (err) { alert(err instanceof Error ? err.message : "Falha no upload") }
+    finally { setIsUploadingImages(false) }
+  }
+
+  const removeImage = (index: number) => setPImages((prev) => prev.filter((_, i) => i !== index))
+  const addVariationField = () => setPVariations([...pVariations, { size: "", color: "", stock: 0 }])
+  const removeVariationField = (index: number) => setPVariations(pVariations.filter((_, i) => i !== index))
+  const updateVariationField = (index: number, field: keyof Omit<ProductVariation, "id">, value: string | number) => {
+    const updated = [...pVariations]; updated[index] = { ...updated[index], [field]: value }; setPVariations(updated)
+  }
+
+  const filteredProducts = products.filter((p) => {
+    const totalStock = p.variations.reduce((s, v) => s + v.stock, 0)
+    const matchesSearch = !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase()) || p.brand.toLowerCase().includes(productSearch.toLowerCase()) || p.category.toLowerCase().includes(productSearch.toLowerCase())
+    const matchesBrand = filterBrand === "all" || p.brand === filterBrand
+    const matchesCategory = filterCategory === "all" || p.category === filterCategory
+    const matchesStock = filterStock === "all" || (filterStock === "in-stock" && totalStock > 0) || (filterStock === "out-of-stock" && totalStock === 0) || (filterStock === "low-stock" && totalStock > 0 && totalStock <= 5)
+    const matchesFeatured = filterFeatured === "all" || (filterFeatured === "yes" && p.featured) || (filterFeatured === "no" && !p.featured)
+    return matchesSearch && matchesBrand && matchesCategory && matchesStock && matchesFeatured
+  })
+
+  const activeFiltersCount = [filterBrand !== "all", filterCategory !== "all", filterStock !== "all", filterFeatured !== "all", !!productSearch].filter(Boolean).length
+  const clearFilters = () => { setProductSearch(""); setFilterBrand("all"); setFilterCategory("all"); setFilterStock("all"); setFilterFeatured("all") }
+
+  // ── Marketing handlers ─────────────────────────────────────────────────────
+  const resetMaterialForm = () => { setMBrand(""); setMType(""); setMTitle(""); setMDescription(""); setMLink(""); setMCollection("") }
+
+  const handleAddMaterial = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!mBrand || !mType || !mTitle || !mLink) { alert("Preencha marca, tipo, título e link"); return }
+    await addMaterial({ brand: mBrand, type: mType as MaterialType, title: mTitle, description: mDescription, link: mLink, collection: mCollection })
+    setMaterials(await getMarketingMaterials()); resetMaterialForm()
+    alert("Material adicionado!")
+  }
+
+  const handleDeleteMaterial = async (id: string) => {
+    if (confirm("Remover este material?")) { await deleteMaterial(id); setMaterials(await getMarketingMaterials()) }
+  }
+
+  const materialsByBrand = BRANDS.map((brand) => ({ brand, items: materials.filter((m) => m.brand === brand) }))
+
+  // ── Client handlers ────────────────────────────────────────────────────────
+  const resetClientForm = () => {
+    setCCompanyName(""); setCCnpj(""); setCContactName(""); setCEmail(""); setCPhone("")
+    setCActive(true); setEditingClient(null); setShowClientForm(false)
+  }
+
+  const loadClientForEdit = (client: Client) => {
+    setCCompanyName(client.companyName); setCCnpj(formatCnpj(client.cnpj))
+    setCContactName(client.contactName); setCEmail(client.email); setCPhone(client.phone)
+    setCActive(client.active); setEditingClient(client); setShowClientForm(true)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  const handleSaveClient = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const digits = cCnpj.replace(/\D/g, "")
+    if (!cCompanyName || digits.length < 8) { alert("Razão Social e CNPJ são obrigatórios (mínimo 8 dígitos)"); return }
+    const payload = { companyName: cCompanyName, cnpj: digits.padStart(14, "0"), contactName: cContactName, email: cEmail, phone: cPhone, active: cActive }
+    if (editingClient) { await updateClient(editingClient.id, payload) } else { await addClient(payload) }
+    setClients(await getClients()); resetClientForm()
+    alert(editingClient ? "Cliente atualizado!" : "Cliente cadastrado!")
+  }
+
+  const handleDeleteClient = async (id: string) => {
+    if (confirm("Remover este cliente? Ele não poderá mais fazer login.")) { await deleteClient(id); setClients(await getClients()) }
+  }
+
+  const handleToggleClientStatus = async (id: string, active: boolean) => {
+    await updateClient(id, { active }); setClients(await getClients())
+  }
+
+  const filteredClients = clients.filter((c) =>
+    !clientSearch ||
+    c.companyName.toLowerCase().includes(clientSearch.toLowerCase()) ||
+    c.cnpj.includes(clientSearch.replace(/\D/g, "")) ||
+    c.contactName.toLowerCase().includes(clientSearch.toLowerCase())
+  )
+
+  // Client metrics
+  const activeClients   = clients.filter((c) => c.active).length
+  const inactiveClients = clients.filter((c) => !c.active).length
+  const thisMonthStart  = new Date(); thisMonthStart.setDate(1); thisMonthStart.setHours(0, 0, 0, 0)
+  const loginsThisMonth = clients.filter((c) => c.lastLoginAt && new Date(c.lastLoginAt) >= thisMonthStart).length
+
+  const catalogsByBrand = BRANDS.map((brand) => ({ brand, items: catalogs.filter((c) => c.brand === brand) }))
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <AdminRoute>
+      <div className="min-h-screen bg-[#F8F9FA]">
+
+        {/* Header */}
+        <header className="border-b border-border/40 bg-white sticky top-0 z-40 shadow-sm">
+          <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-6">
+            <div className="flex items-center gap-3">
+              <Image src="/logo-dark.png" alt="Kawailoa" width={110} height={40} className="h-9 w-auto object-contain" priority />
+              <span className="text-xs text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full border border-border/60">Admin</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" asChild><Link href="/catalogs">Catálogos</Link></Button>
+              <Button variant="ghost" size="sm" asChild><Link href="/marketing">Marketing</Link></Button>
+              <Button variant="ghost" size="sm" asChild><Link href="/pronta-entrega">Loja</Link></Button>
+              <Button variant="outline" size="sm" asChild><Link href="/">← Site</Link></Button>
+              <Button variant="ghost" size="sm" onClick={handleLogout}>
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline ml-1.5">Sair</span>
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        <main className="max-w-7xl mx-auto py-8 px-6">
+          <Tabs defaultValue="products" className="w-full">
+            <TabsList className="mb-8 bg-white border border-border/60 shadow-sm p-1 h-auto flex-wrap gap-1">
+              <TabsTrigger value="products"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Package className="h-4 w-4" />Produtos</TabsTrigger>
+              <TabsTrigger value="catalogs"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><FileText className="h-4 w-4" />Catálogos</TabsTrigger>
+              <TabsTrigger value="marketing" className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Megaphone className="h-4 w-4" />Marketing</TabsTrigger>
+              <TabsTrigger value="clientes"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Users className="h-4 w-4" />Clientes</TabsTrigger>
+            </TabsList>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                PRODUTOS TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="products">
+              {showProductForm ? (
+                <div className="mb-10">
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h2 className="text-xl font-bold text-[#0F172A]">{editingProduct ? "Editar produto" : "Novo produto"}</h2>
+                      <p className="text-sm text-muted-foreground mt-0.5">{editingProduct ? "Atualize as informações abaixo" : "Preencha as informações do produto"}</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={resetProductForm}>Cancelar</Button>
+                  </div>
+
+                  <form onSubmit={handleSaveProduct}>
+                    <div className="grid grid-cols-1 xl:grid-cols-[1fr_296px] gap-5">
+                      {/* Main column */}
+                      <div className="space-y-5">
+                        <Card className="border-border/60 shadow-sm">
+                          <CardHeader className="pb-2 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A]">Informações do produto</CardTitle></CardHeader>
+                          <CardContent className="px-5 pb-5 space-y-4">
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nome do Produto <span className="text-destructive">*</span></Label>
+                              <Input value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Ex: Camiseta Volcom Stone" className="h-10" />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição</Label>
+                              <Textarea value={pDescription} onChange={(e) => setPDescription(e.target.value)} placeholder="Descreva o produto..." rows={3} className="resize-none" />
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card className="border-border/60 shadow-sm">
+                          <CardHeader className="pb-2 pt-5 px-5">
+                            <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><ImageIcon className="h-4 w-4" />Imagens</CardTitle>
+                            <CardDescription className="text-xs">PNG, JPG ou WebP.</CardDescription>
+                          </CardHeader>
+                          <CardContent className="px-5 pb-5 space-y-4">
+                            <label className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingImages ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
+                              <div className="flex flex-col items-center gap-1.5 text-muted-foreground">
+                                <Upload className="h-6 w-6" />
+                                <span className="text-sm font-medium">Clique ou arraste para enviar</span>
+                                <span className="text-xs opacity-70">PNG, JPG, WebP</span>
+                              </div>
+                              <input type="file" accept="image/*" multiple onChange={handleProductImagesChange} disabled={isUploadingImages} className="hidden" />
+                            </label>
+                            {isUploadingImages && <p className="text-xs text-primary animate-pulse flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-primary inline-block animate-bounce" />Enviando imagens...</p>}
+                            {pImages.length > 0 && (
+                              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                                {pImages.map((src, i) => (
+                                  <div key={`${src}-${i}`} className="relative rounded-lg overflow-hidden border bg-muted aspect-square">
+                                    <img src={src} alt={`Imagem ${i + 1}`} className="h-full w-full object-cover" />
+                                    <button type="button" onClick={() => removeImage(i)} className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center"><X className="h-3 w-3" /></button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+
+                        <Card className="border-border/60 shadow-sm">
+                          <CardHeader className="pb-2 pt-5 px-5">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Layers className="h-4 w-4" />Variações</CardTitle>
+                                <CardDescription className="text-xs mt-0.5">Tamanho, cor e estoque por variação.</CardDescription>
+                              </div>
+                              <Button type="button" variant="outline" size="sm" onClick={addVariationField} className="h-7 text-xs gap-1"><Plus className="h-3 w-3" />Adicionar</Button>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="px-5 pb-5">
+                            <div className="rounded-lg border border-border/60 overflow-hidden">
+                              <div className="grid grid-cols-[1fr_1fr_88px_36px] bg-muted/60 px-3 py-2 gap-2 border-b border-border/60">
+                                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Tamanho</span>
+                                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Cor</span>
+                                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Estoque</span>
+                                <span />
+                              </div>
+                              {pVariations.map((v, i) => (
+                                <div key={i} className="grid grid-cols-[1fr_1fr_88px_36px] gap-2 px-3 py-2 border-t border-border/40 last:border-0 items-center">
+                                  <Input value={v.size} onChange={(e) => updateVariationField(i, "size", e.target.value)} placeholder="P, M, G…" className="h-8 text-sm" />
+                                  <Input value={v.color} onChange={(e) => updateVariationField(i, "color", e.target.value)} placeholder="Preto…" className="h-8 text-sm" />
+                                  <Input type="number" value={v.stock} onChange={(e) => updateVariationField(i, "stock", parseInt(e.target.value) || 0)} placeholder="0" className="h-8 text-sm" />
+                                  {pVariations.length > 1 ? (
+                                    <button type="button" onClick={() => removeVariationField(i)} className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"><X className="h-3.5 w-3.5" /></button>
+                                  ) : <div />}
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      {/* Sidebar */}
+                      <div className="space-y-4">
+                        <Card className="border-border/60 shadow-sm">
+                          <CardHeader className="pb-2 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Star className="h-4 w-4" />Status</CardTitle></CardHeader>
+                          <CardContent className="px-5 pb-5">
+                            <div className="flex items-center justify-between gap-3 py-1">
+                              <div><p className="text-sm font-medium text-[#0F172A]">Produto em Destaque</p><p className="text-xs text-muted-foreground mt-0.5">Exibido na homepage</p></div>
+                              <Switch checked={pFeatured} onCheckedChange={setPFeatured} />
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card className="border-border/60 shadow-sm">
+                          <CardHeader className="pb-2 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Tag className="h-4 w-4" />Organização</CardTitle></CardHeader>
+                          <CardContent className="px-5 pb-5 space-y-4">
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Preço (R$) <span className="text-destructive">*</span></Label>
+                              <Input type="number" step="0.01" value={pPrice} onChange={(e) => setPPrice(e.target.value)} placeholder="99.90" className="h-9" />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label>
+                              <Select value={pBrand} onValueChange={setPBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Categoria <span className="text-destructive">*</span></Label>
+                              <Select value={pCategory} onValueChange={setPCategory}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <div className="space-y-2">
+                          <Button type="submit" className="w-full bg-linear-to-r from-[#22D3EE] to-[#60A5FA] text-white font-semibold shadow-sm">{editingProduct ? "Salvar alterações" : "Adicionar produto"}</Button>
+                          <Button type="button" variant="outline" className="w-full" onClick={resetProductForm}>Cancelar</Button>
+                        </div>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              ) : (
+                <div className="mb-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-xl font-bold text-[#0F172A]">Produtos · Pronta Entrega</h2>
+                      <p className="text-sm text-muted-foreground">{filteredProducts.length === products.length ? `${products.length} produto${products.length !== 1 ? "s" : ""} cadastrado${products.length !== 1 ? "s" : ""}` : `${filteredProducts.length} de ${products.length} produto${products.length !== 1 ? "s" : ""}`}</p>
+                    </div>
+                    <Button onClick={() => { resetProductForm(); setShowProductForm(true) }} className="bg-[#0F172A] hover:bg-[#1E293B] text-white shrink-0 w-full sm:w-auto"><Plus className="h-4 w-4 mr-2" />Novo Produto</Button>
+                  </div>
+
+                  {/* Filter bar */}
+                  <div className="rounded-xl border border-border/60 bg-white shadow-sm p-4 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <SlidersHorizontal className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Filtros</span>
+                      {activeFiltersCount > 0 && <span className="inline-flex items-center justify-center h-4 w-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">{activeFiltersCount}</span>}
+                      {activeFiltersCount > 0 && <button type="button" onClick={clearFilters} className="ml-auto text-xs text-muted-foreground hover:text-destructive transition-colors font-medium">Limpar filtros</button>}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="relative sm:col-span-2 lg:col-span-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" /><Input placeholder="Buscar nome, marca..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} className="pl-8 h-9 text-sm" /></div>
+                      <Select value={filterBrand} onValueChange={setFilterBrand}><SelectTrigger className={`h-9 text-sm ${filterBrand !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Todas as marcas" /></SelectTrigger><SelectContent><SelectItem value="all">Todas as marcas</SelectItem>{BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filterCategory} onValueChange={setFilterCategory}><SelectTrigger className={`h-9 text-sm ${filterCategory !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Todas as categorias" /></SelectTrigger><SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filterStock} onValueChange={setFilterStock}><SelectTrigger className={`h-9 text-sm ${filterStock !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Estoque" /></SelectTrigger><SelectContent><SelectItem value="all">Todo estoque</SelectItem><SelectItem value="in-stock">Com estoque</SelectItem><SelectItem value="low-stock">Estoque baixo (≤ 5)</SelectItem><SelectItem value="out-of-stock">Sem estoque</SelectItem></SelectContent></Select>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center rounded-lg border border-border/60 overflow-hidden text-xs font-medium">
+                        {[{ value: "all", label: "Todos" }, { value: "yes", label: "⭐ Destaque" }, { value: "no", label: "Sem destaque" }].map((opt) => (
+                          <button key={opt.value} type="button" onClick={() => setFilterFeatured(opt.value)} className={`px-3 py-1.5 transition-colors border-r border-border/60 last:border-r-0 ${filterFeatured === opt.value ? "bg-[#0F172A] text-white" : "bg-white text-muted-foreground hover:bg-muted/60"}`}>{opt.label}</button>
+                        ))}
+                      </div>
+                      {filterBrand !== "all" && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-xs px-2.5 py-1 font-medium">{filterBrand}<button onClick={() => setFilterBrand("all")}><X className="h-3 w-3" /></button></span>}
+                      {filterCategory !== "all" && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-xs px-2.5 py-1 font-medium">{filterCategory}<button onClick={() => setFilterCategory("all")}><X className="h-3 w-3" /></button></span>}
+                      {filterStock !== "all" && <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-xs px-2.5 py-1 font-medium">{filterStock === "in-stock" ? "Com estoque" : filterStock === "low-stock" ? "Estoque baixo" : "Sem estoque"}<button onClick={() => setFilterStock("all")}><X className="h-3 w-3" /></button></span>}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {!showProductForm && (
+                filteredProducts.length === 0 ? (
+                  <div className="rounded-xl border border-border/60 bg-white py-16 text-center shadow-sm">
+                    <div className="h-12 w-12 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-3"><Package className="h-6 w-6 text-muted-foreground/40" /></div>
+                    {products.length === 0 ? (<><h3 className="text-base font-semibold text-muted-foreground mb-1">Nenhum produto cadastrado</h3><p className="text-sm text-muted-foreground">Clique em &ldquo;Novo Produto&rdquo; para começar</p></>) : (<><h3 className="text-base font-semibold text-muted-foreground mb-1">Nenhum produto encontrado</h3><p className="text-sm text-muted-foreground mb-3">Nenhum produto corresponde aos filtros.</p><button type="button" onClick={clearFilters} className="text-sm font-semibold text-primary hover:underline underline-offset-4">Limpar filtros</button></>)}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredProducts.map((product) => {
+                      const totalStock = product.variations.reduce((s, v) => s + v.stock, 0)
+                      return (
+                        <div key={product.id} className="flex items-center gap-4 p-4 rounded-xl border border-border/60 bg-white shadow-sm hover:shadow-md transition-shadow">
+                          {product.images[0] ? <div className="relative h-14 w-14 rounded-lg overflow-hidden shrink-0 bg-muted"><img src={product.images[0]} alt={product.name} className="h-full w-full object-cover" /></div> : <div className="h-14 w-14 rounded-lg bg-muted flex items-center justify-center shrink-0"><ImageIcon className="h-5 w-5 text-muted-foreground/40" /></div>}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h4 className="font-semibold text-sm text-[#0F172A] truncate">{product.name}</h4>
+                              {product.featured && <span className="text-[10px] font-bold uppercase bg-[#22D3EE]/10 text-[#22D3EE] px-1.5 py-0.5 rounded border border-[#22D3EE]/20">Destaque</span>}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground/70">{product.brand}</span><span>·</span><span>{product.category}</span><span>·</span>
+                              <span className="font-semibold text-[#0F172A]">{formatPrice(product.price)}</span><span>·</span>
+                              <span className={totalStock === 0 ? "text-destructive font-medium" : ""}>{totalStock} em estoque</span><span>·</span>
+                              <span>{product.variations.length} variação{product.variations.length !== 1 ? "ões" : ""}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button variant="ghost" size="icon" onClick={() => loadProductForEdit(product)} className="h-8 w-8 hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></Button>
+                            <Button variant="ghost" size="icon" onClick={() => handleDeleteProduct(product.id)} className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" /></Button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              )}
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                CATÁLOGOS TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="catalogs">
+              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Gerenciar Catálogos</h2><p className="text-sm text-muted-foreground">Adicione e gerencie os catálogos das marcas</p></div>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Card className="border-border/60 shadow-sm">
+                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Upload className="h-4 w-4" />Adicionar Novo Catálogo</CardTitle></CardHeader>
+                  <CardContent className="px-5 pb-5">
+                    <form onSubmit={handleAddCatalog} className="space-y-4">
+                      <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label><Select value={selectedBrand} onValueChange={setSelectedBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione a marca" /></SelectTrigger><SelectContent>{BRANDS.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select></div>
+                      <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Título <span className="text-destructive">*</span></Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Coleção Verão 2025" className="h-9" /></div>
+                      <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição (opcional)" rows={2} className="resize-none" /></div>
+                      <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nome do Arquivo <span className="text-destructive">*</span></Label><Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Ex: catalogo-verao-2025.pdf" className="h-9" /></div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Arquivo PDF <span className="text-destructive">*</span></Label>
+                        <label className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingCatalog ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
+                          <div className="flex flex-col items-center gap-1 text-muted-foreground"><FileText className="h-5 w-5" /><span className="text-xs font-medium">{fileUrl ? "PDF enviado ✓" : "Clique para selecionar o PDF"}</span>{fileUrl && <span className="text-[10px] text-green-600 font-semibold">Upload concluído</span>}</div>
+                          <input type="file" accept="application/pdf" onChange={handleCatalogFileChange} disabled={isUploadingCatalog} className="hidden" />
+                        </label>
+                        {isUploadingCatalog && <p className="text-xs text-primary animate-pulse">Enviando PDF...</p>}
+                      </div>
+                      <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white"><Upload className="mr-2 h-4 w-4" />Adicionar Catálogo</Button>
+                    </form>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-border/60 shadow-sm">
+                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><FileText className="h-4 w-4" />Catálogos ({catalogs.length})</CardTitle></CardHeader>
+                  <CardContent className="px-5 pb-5">
+                    {catalogsByBrand.map(({ brand, items }) => (
+                      <div key={brand} className="mb-5 last:mb-0">
+                        <div className="flex items-center gap-2 mb-2"><span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{brand}</span><span className="text-[10px] bg-muted text-muted-foreground rounded-full px-1.5 py-0.5">{items.length}</span></div>
+                        {items.length === 0 ? <p className="text-xs text-muted-foreground/50 italic pl-1">Nenhum catálogo</p> : (
+                          <div className="space-y-1.5">
+                            {items.map((catalog) => (
+                              <div key={catalog.id} className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors">
+                                <div className="flex-1 min-w-0"><p className="font-medium text-sm text-[#0F172A] truncate">{catalog.title}</p><p className="text-xs text-muted-foreground truncate">{catalog.fileName}</p></div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" asChild><a href={catalog.fileUrl} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" /></a></Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteCatalog(catalog.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {catalogs.length === 0 && <div className="text-center py-8 text-muted-foreground"><FileText className="h-8 w-8 mx-auto mb-2 opacity-30" /><p className="text-sm">Nenhum catálogo adicionado ainda</p></div>}
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                MARKETING TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="marketing">
+              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Material de Marketing</h2><p className="text-sm text-muted-foreground">Adicione links de Drive, OneDrive ou Dropbox para os clientes acessarem</p></div>
+              <div className="grid gap-6 lg:grid-cols-2">
+                {/* Add form */}
+                <Card className="border-border/60 shadow-sm">
+                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Plus className="h-4 w-4" />Adicionar Material</CardTitle></CardHeader>
+                  <CardContent className="px-5 pb-5">
+                    <form onSubmit={handleAddMaterial} className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label>
+                          <Select value={mBrand} onValueChange={setMBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Tipo <span className="text-destructive">*</span></Label>
+                          <Select value={mType} onValueChange={(v) => setMType(v as MaterialType)}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{MATERIAL_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Título <span className="text-destructive">*</span></Label>
+                        <Input value={mTitle} onChange={(e) => setMTitle(e.target.value)} placeholder="Ex: Lookbook Verão 2025" className="h-9" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Coleção / Temporada</Label>
+                        <Input value={mCollection} onChange={(e) => setMCollection(e.target.value)} placeholder="Ex: Verão 2025" className="h-9" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição</Label>
+                        <Textarea value={mDescription} onChange={(e) => setMDescription(e.target.value)} placeholder="Descrição do material (opcional)" rows={2} className="resize-none" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Link do Material <span className="text-destructive">*</span></Label>
+                        <div className="relative">
+                          <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
+                          <Input value={mLink} onChange={(e) => setMLink(e.target.value)} placeholder="https://drive.google.com/..." className="h-9 pl-9" />
+                        </div>
+                        <p className="text-xs text-muted-foreground/60">Google Drive, OneDrive, Dropbox ou qualquer link</p>
+                      </div>
+                      <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white"><Plus className="mr-2 h-4 w-4" />Adicionar Material</Button>
+                    </form>
+                  </CardContent>
+                </Card>
+
+                {/* Materials list */}
+                <Card className="border-border/60 shadow-sm">
+                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Megaphone className="h-4 w-4" />Materiais ({materials.length})</CardTitle></CardHeader>
+                  <CardContent className="px-5 pb-5">
+                    {materialsByBrand.map(({ brand, items }) => (
+                      <div key={brand} className="mb-5 last:mb-0">
+                        <div className="flex items-center gap-2 mb-2"><span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{brand}</span><span className="text-[10px] bg-muted text-muted-foreground rounded-full px-1.5 py-0.5">{items.length}</span></div>
+                        {items.length === 0 ? <p className="text-xs text-muted-foreground/50 italic pl-1">Nenhum material</p> : (
+                          <div className="space-y-1.5">
+                            {items.map((material) => {
+                              const cfg = MATERIAL_TYPE_CONFIG[material.type] ?? MATERIAL_TYPE_CONFIG["Outros"]
+                              const Icon = cfg.icon
+                              return (
+                                <div key={material.id} className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors">
+                                  <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                                    <span className={`inline-flex items-center justify-center h-7 w-7 rounded-md shrink-0 ${cfg.bg}`}><Icon className={`h-3.5 w-3.5 ${cfg.color}`} /></span>
+                                    <div className="min-w-0">
+                                      <p className="font-medium text-sm text-[#0F172A] truncate">{material.title}</p>
+                                      <p className="text-xs text-muted-foreground">{material.type}{material.collection && ` · ${material.collection}`}</p>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" asChild><a href={material.link} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" /></a></Button>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteMaterial(material.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {materials.length === 0 && <div className="text-center py-8 text-muted-foreground"><Megaphone className="h-8 w-8 mx-auto mb-2 opacity-30" /><p className="text-sm">Nenhum material adicionado ainda</p></div>}
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                CLIENTES TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="clientes">
+              {/* Metrics */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                {[
+                  { label: "Total de clientes", value: clients.length, icon: Users,      color: "text-blue-600",  bg: "bg-blue-50" },
+                  { label: "Clientes ativos",   value: activeClients,  icon: UserCheck,  color: "text-green-600", bg: "bg-green-50" },
+                  { label: "Inativos",          value: inactiveClients,icon: UserX,      color: "text-red-500",   bg: "bg-red-50" },
+                  { label: "Logins este mês",   value: loginsThisMonth,icon: TrendingUp, color: "text-violet-600",bg: "bg-violet-50" },
+                ].map(({ label, value, icon: Icon, color, bg }) => (
+                  <div key={label} className="rounded-xl border border-border/60 bg-white p-4 shadow-sm flex items-center gap-3">
+                    <div className={`h-10 w-10 rounded-lg ${bg} flex items-center justify-center shrink-0`}><Icon className={`h-5 w-5 ${color}`} /></div>
+                    <div><p className="text-2xl font-black text-[#0F172A]">{value}</p><p className="text-xs text-muted-foreground leading-tight mt-0.5">{label}</p></div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Client form */}
+              {showClientForm && (
+                <Card className="mb-8 border-border/60 shadow-sm">
+                  <CardHeader className="pb-2 pt-5 px-5">
+                    <div className="flex items-center justify-between">
+                      <div><CardTitle className="text-sm font-semibold text-[#0F172A]">{editingClient ? "Editar cliente" : "Novo cliente"}</CardTitle><CardDescription className="text-xs mt-0.5">O cliente fará login com o CNPJ cadastrado.</CardDescription></div>
+                      <Button variant="outline" size="sm" onClick={resetClientForm}>Cancelar</Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="px-5 pb-5">
+                    <form onSubmit={handleSaveClient} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Razão Social <span className="text-destructive">*</span></Label>
+                          <Input value={cCompanyName} onChange={(e) => setCCompanyName(e.target.value)} placeholder="Nome da empresa" className="h-9" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">CNPJ <span className="text-destructive">*</span></Label>
+                          <div className="relative">
+                            <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
+                            <Input value={cCnpj} onChange={(e) => setCCnpj(maskCnpj(e.target.value))} placeholder="00.000.000/0000-00" inputMode="numeric" className="h-9 pl-9 font-mono" />
+                          </div>
+                          <p className="text-[10px] text-muted-foreground/60">O cliente pode usar os primeiros 8 dígitos para entrar.</p>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contato</Label>
+                          <Input value={cContactName} onChange={(e) => setCContactName(e.target.value)} placeholder="Nome do responsável" className="h-9" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">E-mail</Label>
+                          <Input type="email" value={cEmail} onChange={(e) => setCEmail(e.target.value)} placeholder="email@empresa.com.br" className="h-9" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Telefone / WhatsApp</Label>
+                          <Input value={cPhone} onChange={(e) => setCPhone(e.target.value)} placeholder="(00) 00000-0000" className="h-9" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</Label>
+                          <div className="flex items-center gap-3 h-9">
+                            <Switch checked={cActive} onCheckedChange={setCActive} />
+                            <span className="text-sm text-muted-foreground">{cActive ? "Cliente ativo" : "Cliente inativo"}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-3 pt-2">
+                        <Button type="submit" className="bg-[#0F172A] hover:bg-[#1E293B] text-white">{editingClient ? "Salvar alterações" : "Cadastrar cliente"}</Button>
+                        <Button type="button" variant="outline" onClick={resetClientForm}>Cancelar</Button>
+                      </div>
+                    </form>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* List header */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+                <div>
+                  <h2 className="text-xl font-bold text-[#0F172A]">Clientes Cadastrados</h2>
+                  <p className="text-sm text-muted-foreground">{filteredClients.length === clients.length ? `${clients.length} cliente${clients.length !== 1 ? "s" : ""}` : `${filteredClients.length} de ${clients.length}`}</p>
+                </div>
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input placeholder="Buscar por nome ou CNPJ..." value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} className="pl-9" />
+                  </div>
+                  {!showClientForm && (
+                    <Button onClick={() => { resetClientForm(); setShowClientForm(true) }} className="bg-[#0F172A] hover:bg-[#1E293B] text-white shrink-0">
+                      <Plus className="h-4 w-4 mr-2" />Novo Cliente
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Client list */}
+              {filteredClients.length === 0 ? (
+                <div className="rounded-xl border border-border/60 bg-white py-16 text-center shadow-sm">
+                  <div className="h-12 w-12 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-3"><Users className="h-6 w-6 text-muted-foreground/40" /></div>
+                  {clients.length === 0 ? (<><h3 className="text-base font-semibold text-muted-foreground mb-1">Nenhum cliente cadastrado</h3><p className="text-sm text-muted-foreground">Clique em &ldquo;Novo Cliente&rdquo; para começar</p></>) : (<><h3 className="text-base font-semibold text-muted-foreground mb-1">Nenhum cliente encontrado</h3><p className="text-sm text-muted-foreground">Nenhum cliente corresponde à busca.</p></>)}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {filteredClients.map((client) => (
+                    <div key={client.id} className="flex items-center gap-4 p-4 rounded-xl border border-border/60 bg-white shadow-sm hover:shadow-md transition-shadow">
+                      {/* Avatar */}
+                      <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                        <span className="text-sm font-bold text-muted-foreground">{client.companyName.charAt(0).toUpperCase()}</span>
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <h4 className="font-semibold text-sm text-[#0F172A] truncate">{client.companyName}</h4>
+                          <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${client.active ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-600 border-red-200"}`}>
+                            {client.active ? "Ativo" : "Inativo"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                          <span className="font-mono">{formatCnpj(client.cnpj)}</span>
+                          {client.contactName && <><span>·</span><span>{client.contactName}</span></>}
+                          {client.email && <><span>·</span><span>{client.email}</span></>}
+                          <span>·</span>
+                          <span>{client.loginCount} acesso{client.loginCount !== 1 ? "s" : ""}</span>
+                          {client.lastLoginAt && <><span>·</span><span>Último: {new Date(client.lastLoginAt).toLocaleDateString("pt-BR")}</span></>}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          variant="ghost" size="sm"
+                          onClick={() => handleToggleClientStatus(client.id, !client.active)}
+                          className={`h-8 text-xs ${client.active ? "text-red-500 hover:text-red-600 hover:bg-red-50" : "text-green-600 hover:text-green-700 hover:bg-green-50"}`}
+                        >
+                          {client.active ? "Desativar" : "Ativar"}
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => loadClientForEdit(client)} className="h-8 w-8 hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleDeleteClient(client.id)} className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+          </Tabs>
+        </main>
+      </div>
+    </AdminRoute>
+  )
+}

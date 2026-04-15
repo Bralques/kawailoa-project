@@ -1,0 +1,151 @@
+import { supabase } from "./supabase"
+
+export interface ProductVariation {
+  id: string
+  size: string
+  color: string
+  stock: number
+}
+
+export interface Product {
+  id: string
+  name: string
+  brand: string
+  category: string
+  description: string
+  price: number
+  images: string[]
+  variations: ProductVariation[]
+  featured: boolean
+  createdAt: string
+}
+
+export const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok"] as const
+export const CATEGORIES = [
+  "Camisetas",
+  "Bermudas",
+  "Bones",
+  "Calcados",
+  "Acessorios",
+  "Moda Feminina",
+  "Juvenil",
+  "Infantil",
+] as const
+
+type ProductRow = {
+  id: string
+  name: string
+  brand: string
+  category: string
+  description: string
+  price: number
+  images: string[]
+  variations: ProductVariation[]
+  featured: boolean
+  created_at: string
+}
+
+function rowToProduct(row: ProductRow): Product {
+  return {
+    id: row.id,
+    name: row.name,
+    brand: row.brand,
+    category: row.category,
+    description: row.description,
+    price: row.price,
+    images: row.images ?? [],
+    variations: row.variations ?? [],
+    featured: row.featured,
+    createdAt: row.created_at,
+  }
+}
+
+export async function getProducts(): Promise<Product[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .order("created_at", { ascending: false })
+  if (error) { console.error(error?.message ?? error); return [] }
+  return (data as ProductRow[]).map(rowToProduct)
+}
+
+export async function addProduct(product: Omit<Product, "id" | "createdAt">): Promise<Product | null> {
+  const { data: row, error } = await supabase
+    .from("products")
+    .insert({
+      name: product.name,
+      brand: product.brand,
+      category: product.category,
+      description: product.description,
+      price: product.price,
+      images: product.images,
+      variations: product.variations,
+      featured: product.featured,
+    })
+    .select()
+    .single()
+  if (error) { console.error(error?.message ?? error); return null }
+  return rowToProduct(row as ProductRow)
+}
+
+export async function updateProduct(id: string, updates: Partial<Omit<Product, "id" | "createdAt">>): Promise<void> {
+  const dbUpdates: Record<string, unknown> = {}
+  if (updates.name        !== undefined) dbUpdates.name        = updates.name
+  if (updates.brand       !== undefined) dbUpdates.brand       = updates.brand
+  if (updates.category    !== undefined) dbUpdates.category    = updates.category
+  if (updates.description !== undefined) dbUpdates.description = updates.description
+  if (updates.price       !== undefined) dbUpdates.price       = updates.price
+  if (updates.images      !== undefined) dbUpdates.images      = updates.images
+  if (updates.variations  !== undefined) dbUpdates.variations  = updates.variations
+  if (updates.featured    !== undefined) dbUpdates.featured    = updates.featured
+  const { error } = await supabase.from("products").update(dbUpdates).eq("id", id)
+  if (error) console.error(error?.message ?? error)
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  const { error } = await supabase.from("products").delete().eq("id", id)
+  if (error) console.error(error?.message ?? error)
+}
+
+export async function getProductById(id: string): Promise<Product | null> {
+  const { data, error } = await supabase.from("products").select("*").eq("id", id).single()
+  if (error || !data) return null
+  return rowToProduct(data as ProductRow)
+}
+
+export async function getFeaturedProducts(): Promise<Product[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .eq("featured", true)
+    .order("created_at", { ascending: false })
+  if (error) { console.error(error?.message ?? error); return [] }
+  return (data as ProductRow[]).map(rowToProduct)
+}
+
+export async function getProductsByBrand(brand: string): Promise<Product[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .eq("brand", brand)
+    .order("created_at", { ascending: false })
+  if (error) { console.error(error?.message ?? error); return [] }
+  return (data as ProductRow[]).map(rowToProduct)
+}
+
+export async function getProductsByCategory(category: string): Promise<Product[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .eq("category", category)
+    .order("created_at", { ascending: false })
+  if (error) { console.error(error?.message ?? error); return [] }
+  return (data as ProductRow[]).map(rowToProduct)
+}
+
+export function formatPrice(price: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(price)
+}
