@@ -156,7 +156,7 @@ export function ProductFilters({
 function Badge({ count }: { count: number }) {
   if (count === 0) return null
   return (
-    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#22D3EE] text-white text-xs font-bold">
+    <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-[#F59E0B] text-white text-xs font-bold">
       {count}
     </span>
   )

@@ -8,6 +8,7 @@ import { ResellerFormSection } from "@/components/reseller-form-section"
 import { AboutSection } from "@/components/about-section"
 import { ContactSection } from "@/components/contact-section"
 import { FeaturedProductsSection } from "@/components/featured-products-section"
+import { ProductLinesSection } from "@/components/product-lines-section"
 
 export default function HomePage() {
   return (
@@ -17,6 +18,7 @@ export default function HomePage() {
         <Hero />
         <StatsSection />
         <BrandsSection />
+        <ProductLinesSection />
         <FeaturedProductsSection />
         <ResellerFormSection />
         <AboutSection />

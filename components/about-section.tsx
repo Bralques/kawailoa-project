@@ -6,7 +6,7 @@ export function AboutSection() {
           <div>
             <h2 className="text-3xl md:text-5xl font-bold text-balance mb-6">
               SOBRE A{" "}
-              <span className="bg-gradient-to-r from-[#22D3EE] via-[#60A5FA] to-[#FB923C] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 bg-clip-text text-transparent">
                 KAWAILOA
               </span>
             </h2>

@@ -47,7 +47,7 @@ export function FeaturedProductsSection() {
         <div className="text-center">
           <Button
             asChild
-            className="bg-linear-to-r from-[#22D3EE] to-[#60A5FA] text-white rounded-full h-12 px-8 text-base font-semibold"
+            className="bg-linear-to-r from-[#F59E0B] to-[#D97706] text-white rounded-full h-12 px-8 text-base font-semibold"
           >
             <Link href="/pronta-entrega">
               Ver Todos os Produtos

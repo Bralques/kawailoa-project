@@ -89,7 +89,7 @@ export function ResellerFormSection() {
 
   return (
     <>
-      <section id="seja-revendedor" className="py-16 md:py-24 bg-gradient-to-b from-cyan-50 to-blue-50">
+      <section id="seja-revendedor" className="py-16 md:py-24 bg-gradient-to-b from-amber-50 to-yellow-50">
         <div className="container mx-auto px-4">
           <div className="mx-auto max-w-5xl">
             <div className="text-center mb-16">
@@ -100,7 +100,7 @@ export function ResellerFormSection() {
               </div>
               <h2 className="text-4xl md:text-5xl font-bold text-balance mb-6">
                 SEJA UM{" "}
-                <span className="bg-gradient-to-r from-[#22D3EE] via-[#60A5FA] to-[#FB923C] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 bg-clip-text text-transparent">
                   REVENDEDOR
                 </span>
               </h2>

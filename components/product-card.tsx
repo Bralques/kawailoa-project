@@ -29,7 +29,7 @@ export function ProductCard({ product }: ProductCardProps) {
               {product.brand}
             </Badge>
             {product.featured && (
-              <Badge className="bg-gradient-to-r from-[#22D3EE] to-[#60A5FA] text-white border-0 text-xs font-medium">
+              <Badge className="bg-gradient-to-r from-[#F59E0B] to-[#D97706] text-white border-0 text-xs font-medium">
                 Destaque
               </Badge>
             )}
@@ -42,7 +42,7 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
         <div className="p-4">
           <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">{product.category}</p>
-          <h3 className="font-semibold text-foreground text-sm leading-tight mb-2 line-clamp-2 group-hover:text-[#22D3EE] transition-colors">
+          <h3 className="font-semibold text-foreground text-sm leading-tight mb-2 line-clamp-2 group-hover:text-[#F59E0B] transition-colors">
             {product.name}
           </h3>
           <div className="flex items-center justify-between">

@@ -59,7 +59,7 @@ export function ActionBanners() {
             </div>
             <Button
               asChild
-              className="bg-white text-cyan-600 hover:bg-white/90 font-semibold rounded-lg px-6 h-10 flex-shrink-0 ml-4"
+              className="bg-white text-amber-600 hover:bg-white/90 font-semibold rounded-lg px-6 h-10 flex-shrink-0 ml-4"
             >
               <Link href="https://kawailoa.meloja.com.br/" target="_blank" className="flex items-center gap-2">
                 <ShoppingBag className="h-4 w-4" />

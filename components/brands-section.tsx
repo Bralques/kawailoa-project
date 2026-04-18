@@ -34,7 +34,7 @@ export function BrandsSection() {
       <div className="container max-w-7xl mx-auto px-6">
         <div className="flex flex-col items-center mb-16">
           <h2 className="text-5xl md:text-7xl font-bold mb-4 text-center">
-            <span className="bg-gradient-to-r from-[#22D3EE] via-[#60A5FA] to-[#FB923C] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 bg-clip-text text-transparent">
               Nossas
             </span>{" "}
             <span className="text-slate-400">Marcas</span>

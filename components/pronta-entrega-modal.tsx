@@ -29,37 +29,37 @@ export function ProntaEntregaModal({ open, onOpenChange }: ProntaEntregaModalPro
         <div className="space-y-6 py-4">
           <div className="space-y-4">
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-cyan-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-amber-500 mt-0.5 flex-shrink-0" />
               <div>
                 <h4 className="font-semibold mb-1">Pedido Mínimo</h4>
                 <p className="text-sm text-muted-foreground">
-                  O valor mínimo de pedido é R$ 500,00 para compras de pronta entrega.
+                  O valor mínimo de pedido é R$ 1000,00 para compras de pronta entrega.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-cyan-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-amber-500 mt-0.5 flex-shrink-0" />
               <div>
                 <h4 className="font-semibold mb-1">Marcas Liberadas</h4>
                 <p className="text-sm text-muted-foreground">
-                  Volcom, Hang Loose, Hurley, Rusty, Vissla e Okdok disponíveis para pronta entrega.
+                  Volcom, Hang Loose, Hurley, Rusty, Vissla disponíveis para pronta entrega.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-cyan-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-amber-500 mt-0.5 flex-shrink-0" />
               <div>
                 <h4 className="font-semibold mb-1">Prazo de Entrega</h4>
                 <p className="text-sm text-muted-foreground">
-                  Produtos em estoque são enviados em até 2 dias úteis após confirmação do pagamento.
+                  Produtos em estoque são enviados em até 15 dias úteis após confirmação do pagamento.
                 </p>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-cyan-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="h-5 w-5 text-amber-500 mt-0.5 flex-shrink-0" />
               <div>
                 <h4 className="font-semibold mb-1">Formas de Pagamento</h4>
                 <p className="text-sm text-muted-foreground">

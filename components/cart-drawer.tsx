@@ -30,7 +30,7 @@ function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => vo
             <ShoppingCart className="h-5 w-5 text-[#0F172A]" />
             <h2 className="text-lg font-bold text-[#0F172A]">Carrinho</h2>
             {itemCount > 0 && (
-              <span className="text-xs bg-[#22D3EE]/10 text-[#22D3EE] font-bold px-2 py-0.5 rounded-full">
+              <span className="text-xs bg-[#F59E0B]/10 text-[#F59E0B] font-bold px-2 py-0.5 rounded-full">
                 {itemCount} {itemCount === 1 ? "item" : "itens"}
               </span>
             )}
@@ -120,7 +120,7 @@ function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => vo
               </Button>
               <Button
                 disabled
-                className="h-12 text-sm font-bold rounded-xl bg-gradient-to-r from-[#22D3EE] to-[#60A5FA] text-white opacity-50 cursor-not-allowed"
+                className="h-12 text-sm font-bold rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] text-white opacity-50 cursor-not-allowed"
               >
                 <CreditCard className="h-4 w-4 mr-2" />
                 Pagamento Online (em breve)
@@ -152,12 +152,12 @@ export function CartDrawer() {
       {/* Cart icon button (desktop/header) */}
       <button
         onClick={() => setOpen(true)}
-        className="relative hover:text-[#22D3EE] transition-colors"
+        className="relative hover:text-[#F59E0B] transition-colors"
         aria-label="Abrir carrinho"
       >
         <ShoppingCart className="h-5 w-5" />
         {itemCount > 0 && (
-          <span className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-[#22D3EE] text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-[#F59E0B] text-white text-[10px] font-bold flex items-center justify-center">
             {itemCount > 99 ? "99+" : itemCount}
           </span>
         )}
@@ -178,7 +178,7 @@ export function FloatingCartButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="md:hidden fixed bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-gradient-to-br from-[#22D3EE] to-[#60A5FA] text-white shadow-lg flex items-center justify-center hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#22D3EE]"
+        className="md:hidden fixed bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-lg flex items-center justify-center hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#F59E0B]"
         aria-label="Abrir carrinho"
       >
         <ShoppingCart className="h-6 w-6" />

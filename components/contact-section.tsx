@@ -40,7 +40,7 @@ export function ContactSection() {
         <div className="text-center mb-12">
           <h2 className="text-3xl md:text-5xl font-bold text-white text-balance mb-4">
             VAMOS{" "}
-            <span className="bg-gradient-to-r from-[#22D3EE] via-[#60A5FA] to-[#FB923C] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 bg-clip-text text-transparent">
               CONVERSAR?
             </span>
           </h2>

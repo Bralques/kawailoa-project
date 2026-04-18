@@ -4,12 +4,12 @@ import { Instagram, Mail, Phone } from "lucide-react"
 export function Footer() {
   return (
     <footer className="relative bg-gradient-to-b from-slate-900 to-slate-950 text-white">
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 via-blue-500 to-orange-500"></div>
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600"></div>
 
       <div className="container mx-auto px-6 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
           <div className="space-y-4">
-            <h3 className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
+            <h3 className="text-2xl font-bold bg-gradient-to-r from-amber-400 to-blue-400 bg-clip-text text-transparent">
               KAWAILOA
             </h3>
             <p className="text-gray-400 text-sm leading-relaxed">
@@ -32,7 +32,7 @@ export function Footer() {
             <ul className="space-y-3 text-sm">
               {["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok"].map((brand) => (
                 <li key={brand}>
-                  <span className="text-gray-400 hover:text-cyan-400 transition-colors cursor-pointer">{brand}</span>
+                  <span className="text-gray-400 hover:text-amber-400 transition-colors cursor-pointer">{brand}</span>
                 </li>
               ))}
             </ul>
@@ -42,12 +42,12 @@ export function Footer() {
             <h4 className="text-lg font-semibold mb-6 text-white">Links Rápidos</h4>
             <ul className="space-y-3 text-sm">
               <li>
-                <Link href="/" className="text-gray-400 hover:text-cyan-400 transition-colors">
+                <Link href="/" className="text-gray-400 hover:text-amber-400 transition-colors">
                   Home
                 </Link>
               </li>
               <li>
-                <Link href="/catalogs" className="text-gray-400 hover:text-cyan-400 transition-colors">
+                <Link href="/catalogs" className="text-gray-400 hover:text-amber-400 transition-colors">
                   Catálogos
                 </Link>
               </li>
@@ -55,7 +55,7 @@ export function Footer() {
                 <Link
                   href="https://b2b.surfco.com.br"
                   target="_blank"
-                  className="text-gray-400 hover:text-cyan-400 transition-colors"
+                  className="text-gray-400 hover:text-amber-400 transition-colors"
                 >
                   Pronta Entrega
                 </Link>
@@ -64,7 +64,7 @@ export function Footer() {
                 <Link
                   href="https://kawailoa.meloja.com.br/"
                   target="_blank"
-                  className="text-gray-400 hover:text-cyan-400 transition-colors"
+                  className="text-gray-400 hover:text-amber-400 transition-colors"
                 >
                   Loja Online
                 </Link>
@@ -76,26 +76,26 @@ export function Footer() {
             <h4 className="text-lg font-semibold mb-6 text-white">Contato</h4>
             <ul className="space-y-4 text-sm">
               <li className="flex items-start gap-3">
-                <Mail className="h-5 w-5 text-cyan-400 flex-shrink-0 mt-0.5" />
+                <Mail className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
                 <a
                   href="mailto:ricardinho@kawailoa.com"
-                  className="text-gray-400 hover:text-cyan-400 transition-colors"
+                  className="text-gray-400 hover:text-amber-400 transition-colors"
                 >
                   ricardinho@kawailoa.com
                 </a>
               </li>
               <li className="flex items-start gap-3">
-                <Phone className="h-5 w-5 text-cyan-400 flex-shrink-0 mt-0.5" />
-                <a href="tel:+5519981005912" className="text-gray-400 hover:text-cyan-400 transition-colors">
+                <Phone className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
+                <a href="tel:+5519981005912" className="text-gray-400 hover:text-amber-400 transition-colors">
                   +55 19 98100-5912
                 </a>
               </li>
               <li className="flex items-start gap-3">
-                <Instagram className="h-5 w-5 text-cyan-400 flex-shrink-0 mt-0.5" />
+                <Instagram className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
                 <a
                   href="https://instagram.com/kawailoarep"
                   target="_blank"
-                  className="text-gray-400 hover:text-cyan-400 transition-colors"
+                  className="text-gray-400 hover:text-amber-400 transition-colors"
                   rel="noreferrer"
                 >
                   @kawailoarep
