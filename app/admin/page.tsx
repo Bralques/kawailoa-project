@@ -107,6 +107,7 @@ export default function AdminPage() {
   const [showClientForm, setShowClientForm] = useState(false)
   const [editingClient, setEditingClient] = useState<Client | null>(null)
   const [cCompanyName, setCCompanyName] = useState("")
+  const [cTradeName, setCTradeName] = useState("")
   const [cCnpj, setCCnpj] = useState("")
   const [cContactName, setCContactName] = useState("")
   const [cEmail, setCEmail] = useState("")
@@ -297,12 +298,12 @@ export default function AdminPage() {
 
   // ── Client handlers ────────────────────────────────────────────────────────
   const resetClientForm = () => {
-    setCCompanyName(""); setCCnpj(""); setCContactName(""); setCEmail(""); setCPhone("")
+    setCCompanyName(""); setCTradeName(""); setCCnpj(""); setCContactName(""); setCEmail(""); setCPhone("")
     setCActive(true); setEditingClient(null); setShowClientForm(false)
   }
 
   const loadClientForEdit = (client: Client) => {
-    setCCompanyName(client.companyName); setCCnpj(formatCnpj(client.cnpj))
+    setCCompanyName(client.companyName); setCTradeName(client.tradeName); setCCnpj(formatCnpj(client.cnpj))
     setCContactName(client.contactName); setCEmail(client.email); setCPhone(client.phone)
     setCActive(client.active); setEditingClient(client); setShowClientForm(true)
     window.scrollTo({ top: 0, behavior: "smooth" })
@@ -312,7 +313,7 @@ export default function AdminPage() {
     e.preventDefault()
     const digits = cCnpj.replace(/\D/g, "")
     if (!cCompanyName || digits.length < 8) { alert("Razão Social e CNPJ são obrigatórios (mínimo 8 dígitos)"); return }
-    const payload = { companyName: cCompanyName, cnpj: digits.padStart(14, "0"), contactName: cContactName, email: cEmail, phone: cPhone, active: cActive }
+    const payload = { companyName: cCompanyName, tradeName: cTradeName, cnpj: digits.padStart(14, "0"), contactName: cContactName, email: cEmail, phone: cPhone, active: cActive }
     if (editingClient) {
       const { error } = await updateClient(editingClient.id, payload)
       if (error) { alert(`Erro ao atualizar cliente: ${error}`); return }
@@ -832,6 +833,10 @@ export default function AdminPage() {
                           <Input value={cCompanyName} onChange={(e) => setCCompanyName(e.target.value)} placeholder="Nome da empresa" className="h-9" />
                         </div>
                         <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nome Fantasia</Label>
+                          <Input value={cTradeName} onChange={(e) => setCTradeName(e.target.value)} placeholder="Nome comercial (opcional)" className="h-9" />
+                        </div>
+                        <div className="space-y-1.5">
                           <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">CNPJ <span className="text-destructive">*</span></Label>
                           <div className="relative">
                             <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
@@ -904,7 +909,8 @@ export default function AdminPage() {
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
-                          <h4 className="font-semibold text-sm text-[#0F172A] truncate">{client.companyName}</h4>
+                          <h4 className="font-semibold text-sm text-[#0F172A] truncate">{client.tradeName || client.companyName}</h4>
+                          {client.tradeName && <span className="text-[10px] text-muted-foreground truncate hidden md:inline">{client.companyName}</span>}
                           <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${client.active ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-600 border-red-200"}`}>
                             {client.active ? "Ativo" : "Inativo"}
                           </span>

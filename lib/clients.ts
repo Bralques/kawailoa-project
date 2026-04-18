@@ -3,6 +3,7 @@ import { supabase } from "./supabase"
 export interface Client {
   id: string
   companyName: string  // Razão Social
+  tradeName: string    // Nome Fantasia
   cnpj: string         // digits only, 14 chars
   contactName: string
   email: string
@@ -16,6 +17,7 @@ export interface Client {
 type ClientRow = {
   id: string
   company_name: string
+  trade_name: string | null
   cnpj: string
   contact_name: string
   email: string
@@ -30,6 +32,7 @@ function rowToClient(row: ClientRow): Client {
   return {
     id: row.id,
     companyName: row.company_name,
+    tradeName: row.trade_name ?? "",
     cnpj: row.cnpj,
     contactName: row.contact_name,
     email: row.email,
@@ -57,6 +60,7 @@ export async function addClient(
     .from("clients")
     .insert({
       company_name: data.companyName,
+      trade_name: data.tradeName || null,
       cnpj: data.cnpj,
       contact_name: data.contactName,
       email: data.email,
@@ -75,6 +79,7 @@ export async function updateClient(
 ): Promise<{ error: string | null }> {
   const updates: Record<string, unknown> = {}
   if (data.companyName  !== undefined) updates.company_name  = data.companyName
+  if (data.tradeName    !== undefined) updates.trade_name    = data.tradeName || null
   if (data.cnpj         !== undefined) updates.cnpj          = data.cnpj
   if (data.contactName  !== undefined) updates.contact_name  = data.contactName
   if (data.email        !== undefined) updates.email         = data.email
