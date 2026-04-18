@@ -36,7 +36,7 @@ const PRODUCT_LINES = [
 export function ProductLinesSection() {
   return (
     <section className="py-16 md:py-24 bg-white">
-      <div className="container px-4 md:px-6">
+      <div className="container mx-auto px-4 md:px-6">
         <div className="text-center mb-12">
           <p className="text-xs uppercase tracking-[0.25em] text-amber-500 font-semibold mb-3">
             Portfólio Completo
@@ -50,7 +50,7 @@ export function ProductLinesSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
           {PRODUCT_LINES.map((item) => (
             <div
               key={item.name}
