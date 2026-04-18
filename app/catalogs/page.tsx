@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import { LogOut, Package, ExternalLink, Settings, BookOpen, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
+import { ClientNav } from "@/components/client-nav"
 
 const BRAND_CARDS = [
   {
@@ -96,18 +97,7 @@ export default function CatalogsPage() {
           <div className="container px-4 md:px-6 flex h-16 items-center justify-between">
             <div className="flex items-center gap-4">
               <Image src="/logo-dark.png" alt="Kawailoa" width={110} height={40} className="h-9 w-auto object-contain" priority />
-              {/* Client-area nav */}
-              <nav className="hidden sm:flex items-center gap-1 ml-2">
-                <Link href="/catalogs" className="text-xs font-medium text-[#0F172A] bg-muted px-3 py-1.5 rounded-md">
-                  Catálogos
-                </Link>
-                <Link href="/marketing" className="text-xs font-medium text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md hover:bg-muted transition-colors">
-                  Marketing
-                </Link>
-                <Link href="/pronta-entrega" className="text-xs font-medium text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md hover:bg-muted transition-colors">
-                  Pronta Entrega
-                </Link>
-              </nav>
+              <ClientNav />
             </div>
             <div className="flex items-center gap-1.5">
               {userRole === "admin" && (

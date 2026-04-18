@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
+import { ClientNav } from "@/components/client-nav"
 
 const TYPE_CONFIG: Record<string, { icon: LucideIcon; color: string; bg: string; border: string }> = {
   "Fotos de Produto": { icon: ImageIcon,  color: "text-blue-600",   bg: "bg-blue-50",    border: "border-blue-200" },
@@ -71,18 +72,7 @@ export default function MarketingPage() {
           <div className="container px-4 md:px-6 flex h-16 items-center justify-between">
             <div className="flex items-center gap-4">
               <Image src="/logo-dark.png" alt="Kawailoa" width={110} height={40} className="h-9 w-auto object-contain" priority />
-              {/* Client-area nav */}
-              <nav className="hidden sm:flex items-center gap-1 ml-2">
-                <Link href="/catalogs" className="text-xs font-medium text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md hover:bg-muted transition-colors">
-                  Catálogos
-                </Link>
-                <Link href="/marketing" className="text-xs font-medium text-[#0F172A] bg-muted px-3 py-1.5 rounded-md">
-                  Marketing
-                </Link>
-                <Link href="/pronta-entrega" className="text-xs font-medium text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md hover:bg-muted transition-colors">
-                  Pronta Entrega
-                </Link>
-              </nav>
+              <ClientNav />
             </div>
             <div className="flex items-center gap-1.5">
               {userRole === "admin" && (
