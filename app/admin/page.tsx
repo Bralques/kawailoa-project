@@ -304,7 +304,13 @@ export default function AdminPage() {
     const digits = cCnpj.replace(/\D/g, "")
     if (!cCompanyName || digits.length < 8) { alert("Razão Social e CNPJ são obrigatórios (mínimo 8 dígitos)"); return }
     const payload = { companyName: cCompanyName, cnpj: digits.padStart(14, "0"), contactName: cContactName, email: cEmail, phone: cPhone, active: cActive }
-    if (editingClient) { await updateClient(editingClient.id, payload) } else { await addClient(payload) }
+    if (editingClient) {
+      const { error } = await updateClient(editingClient.id, payload)
+      if (error) { alert(`Erro ao atualizar cliente: ${error}`); return }
+    } else {
+      const { error } = await addClient(payload)
+      if (error) { alert(`Erro ao cadastrar cliente: ${error}`); return }
+    }
     setClients(await getClients()); resetClientForm()
     alert(editingClient ? "Cliente atualizado!" : "Cliente cadastrado!")
   }

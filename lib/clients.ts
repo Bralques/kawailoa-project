@@ -52,7 +52,7 @@ export async function getClients(): Promise<Client[]> {
 
 export async function addClient(
   data: Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount">
-): Promise<Client | null> {
+): Promise<{ client: Client | null; error: string | null }> {
   const { data: row, error } = await supabase
     .from("clients")
     .insert({
@@ -65,14 +65,14 @@ export async function addClient(
     })
     .select()
     .single()
-  if (error) { console.error(error?.message ?? error); return null }
-  return rowToClient(row as ClientRow)
+  if (error) return { client: null, error: error.message }
+  return { client: rowToClient(row as ClientRow), error: null }
 }
 
 export async function updateClient(
   id: string,
   data: Partial<Omit<Client, "id" | "registeredAt">>
-): Promise<void> {
+): Promise<{ error: string | null }> {
   const updates: Record<string, unknown> = {}
   if (data.companyName  !== undefined) updates.company_name  = data.companyName
   if (data.cnpj         !== undefined) updates.cnpj          = data.cnpj
@@ -83,7 +83,8 @@ export async function updateClient(
   if (data.lastLoginAt  !== undefined) updates.last_login_at = data.lastLoginAt
   if (data.loginCount   !== undefined) updates.login_count   = data.loginCount
   const { error } = await supabase.from("clients").update(updates).eq("id", id)
-  if (error) console.error(error?.message ?? error)
+  if (error) return { error: error.message }
+  return { error: null }
 }
 
 export async function deleteClient(id: string): Promise<void> {
