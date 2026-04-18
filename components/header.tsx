@@ -77,7 +77,7 @@ export function Header() {
             asChild
             className="bg-primary hover:bg-primary/90 text-white rounded-full"
           >
-            <Link href="/login">Acessar Catálogos</Link>
+            <Link href="/login">Área do Cliente</Link>
           </Button>
           <div className={onHero ? "text-white" : "text-[#0F172A]"}>
             <CartDrawer />
@@ -134,7 +134,7 @@ export function Header() {
               asChild
               className="w-full bg-primary hover:bg-primary/90 text-white rounded-full"
             >
-              <Link href="/login">Acessar Catálogos</Link>
+              <Link href="/login">Área do Cliente</Link>
             </Button>
           </nav>
         </div>
