@@ -16,6 +16,7 @@ import {
   X, Pencil, Search, Star, Tag, Layers, SlidersHorizontal,
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
+  ClipboardList, Download, Calendar, ChevronLeft,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -37,6 +38,7 @@ import {
   getCatalogs, addCatalog, updateCatalog, deleteCatalog, type CatalogItem,
 } from "@/lib/catalogs"
 import { supabase } from "@/lib/supabase"
+import { getOrdersByClient, addOrder, deleteOrder, type Order } from "@/lib/orders"
 import type { LucideIcon } from "lucide-react"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -110,6 +112,13 @@ export default function AdminPage() {
   const [cEmail, setCEmail] = useState("")
   const [cPhone, setCPhone] = useState("")
   const [cActive, setCActive] = useState(true)
+
+  // ── Orders state ──────────────────────────────────────────────────────────
+  const [selectedOrderClient, setSelectedOrderClient] = useState<Client | null>(null)
+  const [clientOrders, setClientOrders] = useState<Order[]>([])
+  const [isUploadingOrder, setIsUploadingOrder] = useState(false)
+  const [orderDescription, setOrderDescription] = useState("")
+  const [orderClientSearch, setOrderClientSearch] = useState("")
 
   // ── Init ───────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -338,6 +347,61 @@ export default function AdminPage() {
 
   const catalogsByBrand = BRANDS.map((brand) => ({ brand, items: catalogs.filter((c) => c.brand === brand) }))
 
+  // ── Orders handlers ────────────────────────────────────────────────────────
+  const selectOrderClient = async (client: Client) => {
+    setSelectedOrderClient(client)
+    setOrderDescription("")
+    const orders = await getOrdersByClient(client.id)
+    setClientOrders(orders)
+  }
+
+  const handleOrderFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ""
+    if (!file || !selectedOrderClient) return
+    setIsUploadingOrder(true)
+    try {
+      const ext = file.name.includes(".") ? file.name.split(".").pop() : "pdf"
+      const base = file.name.replace(/\.[^/.]+$/, "").normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "pedido"
+      const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const fileName = `${base}-${unique}.${ext}`
+      const storagePath = `pedidos/${fileName}`
+
+      const { error: uploadError } = await supabase.storage.from("uploads").upload(storagePath, file, { contentType: file.type, upsert: false })
+      if (uploadError) throw new Error(uploadError.message)
+
+      const { data: pub } = supabase.storage.from("uploads").getPublicUrl(storagePath)
+
+      const { error } = await addOrder({
+        clientId: selectedOrderClient.id,
+        fileUrl: pub.publicUrl,
+        fileName: orderDescription || file.name,
+        originalName: file.name,
+        description: orderDescription,
+      })
+      if (error) throw new Error(error)
+
+      setClientOrders(await getOrdersByClient(selectedOrderClient.id))
+      setOrderDescription("")
+      alert("Pedido enviado com sucesso!")
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Erro no upload")
+    } finally {
+      setIsUploadingOrder(false)
+    }
+  }
+
+  const handleDeleteOrder = async (id: string) => {
+    if (!confirm("Remover este pedido?")) return
+    await deleteOrder(id)
+    if (selectedOrderClient) setClientOrders(await getOrdersByClient(selectedOrderClient.id))
+  }
+
+  const filteredOrderClients = clients.filter((c) =>
+    !orderClientSearch ||
+    c.companyName.toLowerCase().includes(orderClientSearch.toLowerCase()) ||
+    c.cnpj.includes(orderClientSearch.replace(/\D/g, ""))
+  )
+
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <AdminRoute>
@@ -370,6 +434,7 @@ export default function AdminPage() {
               <TabsTrigger value="catalogs"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><FileText className="h-4 w-4" />Catálogos</TabsTrigger>
               <TabsTrigger value="marketing" className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Megaphone className="h-4 w-4" />Marketing</TabsTrigger>
               <TabsTrigger value="clientes"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Users className="h-4 w-4" />Clientes</TabsTrigger>
+              <TabsTrigger value="pedidos"   className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><ClipboardList className="h-4 w-4" />Pedidos</TabsTrigger>
             </TabsList>
 
             {/* ═══════════════════════════════════════════════════════════════
@@ -867,6 +932,161 @@ export default function AdminPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                PEDIDOS TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="pedidos">
+              <div className="mb-6">
+                <h2 className="text-xl font-bold text-[#0F172A]">Pedidos por Cliente</h2>
+                <p className="text-sm text-muted-foreground">Selecione um cliente para enviar ou gerenciar cópias de pedidos.</p>
+              </div>
+
+              {!selectedOrderClient ? (
+                /* ── Client list ── */
+                <div className="space-y-4">
+                  <div className="relative max-w-sm">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                    <input
+                      type="text"
+                      placeholder="Buscar cliente..."
+                      value={orderClientSearch}
+                      onChange={(e) => setOrderClientSearch(e.target.value)}
+                      className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-border/60 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                  {filteredOrderClients.length === 0 ? (
+                    <div className="rounded-xl border border-border/60 bg-white py-16 text-center shadow-sm">
+                      <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground/30" />
+                      <p className="text-sm text-muted-foreground">Nenhum cliente encontrado</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredOrderClients.map((client) => (
+                        <button
+                          key={client.id}
+                          type="button"
+                          onClick={() => selectOrderClient(client)}
+                          className="w-full flex items-center justify-between gap-4 p-4 rounded-xl border border-border/60 bg-white shadow-sm hover:shadow-md hover:border-primary/30 transition-all text-left"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
+                              <Building2 className="h-4 w-4 text-muted-foreground/60" />
+                            </div>
+                            <div>
+                              <p className="font-semibold text-sm text-[#0F172A]">{client.companyName}</p>
+                              <p className="text-xs text-muted-foreground">{formatCnpj(client.cnpj)}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${client.active ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
+                              {client.active ? "Ativo" : "Inativo"}
+                            </span>
+                            <ClipboardList className="h-4 w-4 text-muted-foreground/40" />
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* ── Orders for selected client ── */
+                <div className="space-y-6">
+                  <div className="flex items-center gap-3">
+                    <Button variant="ghost" size="sm" onClick={() => { setSelectedOrderClient(null); setClientOrders([]) }} className="gap-1.5">
+                      <ChevronLeft className="h-4 w-4" />
+                      Voltar
+                    </Button>
+                    <div className="h-4 w-px bg-border" />
+                    <div>
+                      <p className="font-semibold text-sm text-[#0F172A]">{selectedOrderClient.companyName}</p>
+                      <p className="text-xs text-muted-foreground">{formatCnpj(selectedOrderClient.cnpj)}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    {/* Upload form */}
+                    <Card className="border-border/60 shadow-sm">
+                      <CardHeader className="pb-3 pt-5 px-5">
+                        <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                          <Upload className="h-4 w-4" />Enviar Cópia de Pedido
+                        </CardTitle>
+                        <CardDescription className="text-xs">PDF ou Excel (xlsx, xls, csv)</CardDescription>
+                      </CardHeader>
+                      <CardContent className="px-5 pb-5 space-y-4">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição (opcional)</Label>
+                          <input
+                            type="text"
+                            value={orderDescription}
+                            onChange={(e) => setOrderDescription(e.target.value)}
+                            placeholder="Ex: Pedido #1042 – Coleção Verão 26"
+                            className="w-full h-9 px-3 text-sm rounded-lg border border-border/60 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          />
+                        </div>
+                        <label className={`flex flex-col items-center justify-center w-full h-28 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingOrder ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
+                          <div className="flex flex-col items-center gap-1 text-muted-foreground">
+                            <FileText className="h-5 w-5" />
+                            <span className="text-xs font-medium">Clique para selecionar o arquivo</span>
+                            <span className="text-[10px] opacity-60">PDF, Excel ou CSV</span>
+                          </div>
+                          <input
+                            type="file"
+                            accept=".pdf,.xlsx,.xls,.csv"
+                            onChange={handleOrderFileChange}
+                            disabled={isUploadingOrder}
+                            className="hidden"
+                          />
+                        </label>
+                        {isUploadingOrder && <p className="text-xs text-primary animate-pulse">Enviando arquivo...</p>}
+                      </CardContent>
+                    </Card>
+
+                    {/* Orders list */}
+                    <Card className="border-border/60 shadow-sm">
+                      <CardHeader className="pb-3 pt-5 px-5">
+                        <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                          <ClipboardList className="h-4 w-4" />Pedidos Enviados ({clientOrders.length})
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="px-5 pb-5">
+                        {clientOrders.length === 0 ? (
+                          <div className="text-center py-8 text-muted-foreground">
+                            <ClipboardList className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                            <p className="text-sm">Nenhum pedido enviado ainda</p>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {clientOrders.map((order) => (
+                              <div key={order.id} className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-muted/30">
+                                <FileText className="h-4 w-4 text-amber-500 shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium text-[#0F172A] truncate">{order.fileName || order.originalName}</p>
+                                  <div className="flex items-center gap-1 mt-0.5">
+                                    <Calendar className="h-3 w-3 text-muted-foreground/50" />
+                                    <span className="text-[10px] text-muted-foreground/70">
+                                      {new Date(order.uploadedAt).toLocaleDateString("pt-BR")}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
+                                    <a href={order.fileUrl} target="_blank" rel="noopener noreferrer"><Download className="h-3.5 w-3.5" /></a>
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteOrder(order.id)}>
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </div>
                 </div>
               )}
             </TabsContent>

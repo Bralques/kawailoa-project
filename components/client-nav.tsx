@@ -2,12 +2,13 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookOpen, Megaphone, Package } from "lucide-react"
+import { BookOpen, Megaphone, Package, ClipboardList } from "lucide-react"
 
 const TABS = [
-  { label: "Catálogos",     href: "/catalogs",       icon: BookOpen },
-  { label: "Marketing",     href: "/marketing",      icon: Megaphone },
-  { label: "Pronta Entrega",href: "/pronta-entrega", icon: Package },
+  { label: "Catálogos",      href: "/catalogs",       icon: BookOpen },
+  { label: "Marketing",      href: "/marketing",      icon: Megaphone },
+  { label: "Pronta Entrega", href: "/pronta-entrega", icon: Package },
+  { label: "Pedidos",        href: "/pedidos",        icon: ClipboardList },
 ]
 
 export function ClientNav() {
