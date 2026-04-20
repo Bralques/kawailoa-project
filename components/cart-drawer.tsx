@@ -1,27 +1,32 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useCart } from "@/components/cart-provider"
 import { formatPrice } from "@/lib/products"
 import { Button } from "@/components/ui/button"
 import { X, Minus, Plus, ShoppingCart, Trash2, MessageCircle, CreditCard } from "lucide-react"
 import Image from "next/image"
+import { createPortal } from "react-dom"
 
-function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => void }) {
+function CartDrawerContent({ onClose }: { onClose: () => void }) {
   const cart = useCart()
   const cartProducts = cart.getCartProducts()
   const itemCount = cart.getItemCount()
   const total = cart.getTotal()
+
+  // Lock body scroll while drawer is open
+  useEffect(() => {
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = "" }
+  }, [])
 
   const handleWhatsApp = () => {
     const message = cart.generateWhatsAppMessage()
     window.open(`https://wa.me/5519981005912?text=${message}`, "_blank")
   }
 
-  if (!open) return null
-
-  return (
-    <div className="fixed inset-0 z-50">
+  const content = (
+    <div className="fixed inset-0 z-9999">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
         {/* Header */}
@@ -30,7 +35,7 @@ function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => vo
             <ShoppingCart className="h-5 w-5 text-[#0F172A]" />
             <h2 className="text-lg font-bold text-[#0F172A]">Carrinho</h2>
             {itemCount > 0 && (
-              <span className="text-xs bg-[#F59E0B]/10 text-[#F59E0B] font-bold px-2 py-0.5 rounded-full">
+              <span className="text-xs bg-blue-50 text-blue-600 font-bold px-2 py-0.5 rounded-full">
                 {itemCount} {itemCount === 1 ? "item" : "itens"}
               </span>
             )}
@@ -46,7 +51,7 @@ function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => vo
             <div className="flex flex-col items-center justify-center h-full text-center">
               <ShoppingCart className="h-16 w-16 text-muted-foreground/20 mb-4" />
               <h3 className="font-semibold text-muted-foreground mb-1">Carrinho vazio</h3>
-              <p className="text-sm text-muted-foreground/70">Adicione produtos para comecar</p>
+              <p className="text-sm text-muted-foreground/70">Adicione produtos para começar</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -120,16 +125,13 @@ function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => vo
               </Button>
               <Button
                 disabled
-                className="h-12 text-sm font-bold rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] text-white opacity-50 cursor-not-allowed"
+                className="h-12 text-sm font-bold rounded-xl bg-blue-100 text-blue-400 opacity-60 cursor-not-allowed"
               >
                 <CreditCard className="h-4 w-4 mr-2" />
                 Pagamento Online (em breve)
               </Button>
               <button
-                onClick={() => {
-                  cart.clearCart()
-                  onClose()
-                }}
+                onClick={() => { cart.clearCart(); onClose() }}
                 className="text-xs text-muted-foreground hover:text-destructive transition-colors text-center mt-1"
               >
                 Limpar Carrinho
@@ -140,6 +142,8 @@ function CartDrawerContent({ open, onClose }: { open: boolean; onClose: () => vo
       </div>
     </div>
   )
+
+  return createPortal(content, document.body)
 }
 
 export function CartDrawer() {
@@ -149,21 +153,20 @@ export function CartDrawer() {
 
   return (
     <>
-      {/* Cart icon button (desktop/header) */}
       <button
         onClick={() => setOpen(true)}
-        className="relative hover:text-[#F59E0B] transition-colors"
+        className="relative hover:text-blue-500 transition-colors"
         aria-label="Abrir carrinho"
       >
         <ShoppingCart className="h-5 w-5" />
         {itemCount > 0 && (
-          <span className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-[#F59E0B] text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-blue-500 text-white text-[10px] font-bold flex items-center justify-center">
             {itemCount > 99 ? "99+" : itemCount}
           </span>
         )}
       </button>
 
-      <CartDrawerContent open={open} onClose={() => setOpen(false)} />
+      {open && <CartDrawerContent onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -178,18 +181,18 @@ export function FloatingCartButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="md:hidden fixed bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-lg flex items-center justify-center hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#F59E0B]"
+        className="md:hidden fixed bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-linear-to-br from-blue-500 to-blue-700 text-white shadow-lg flex items-center justify-center hover:brightness-110 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-blue-500"
         aria-label="Abrir carrinho"
       >
         <ShoppingCart className="h-6 w-6" />
         {itemCount > 0 && (
-          <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-white text-[#0F172A] text-[10px] font-bold flex items-center justify-center shadow">
+          <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-white text-blue-600 text-[10px] font-bold flex items-center justify-center shadow">
             {itemCount > 99 ? "99+" : itemCount}
           </span>
         )}
       </button>
 
-      <CartDrawerContent open={open} onClose={() => setOpen(false)} />
+      {open && <CartDrawerContent onClose={() => setOpen(false)} />}
     </>
   )
 }
