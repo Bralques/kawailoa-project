@@ -27,9 +27,10 @@ import {
   updateProduct, formatPrice, type Product, type ProductVariation,
 } from "@/lib/products"
 import {
-  getClients, addClient, updateClient, deleteClient,
+  getClients, addClient, updateClient, deleteClient, bulkAddClients,
   formatCnpj, maskCnpj, type Client,
 } from "@/lib/clients"
+import * as XLSX from "xlsx"
 import {
   getMarketingMaterials, addMaterial, deleteMaterial,
   MATERIAL_TYPES, type MarketingMaterial, type MaterialType,
@@ -113,6 +114,76 @@ export default function AdminPage() {
   const [cEmail, setCEmail] = useState("")
   const [cPhone, setCPhone] = useState("")
   const [cActive, setCActive] = useState(true)
+
+  // ── Bulk import state ─────────────────────────────────────────────────────
+  type ImportRow = Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount">
+  const [importRows, setImportRows] = useState<ImportRow[]>([])
+  const [importFileName, setImportFileName] = useState("")
+  const [importLoading, setImportLoading] = useState(false)
+  const [importResult, setImportResult] = useState<{ added: number; errors: string[] } | null>(null)
+  const [showImportPreview, setShowImportPreview] = useState(false)
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ""
+    if (!file) return
+    setImportResult(null)
+    setImportFileName(file.name)
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      const data = new Uint8Array(ev.target?.result as ArrayBuffer)
+      const wb = XLSX.read(data, { type: "array" })
+      const ws = wb.Sheets[wb.SheetNames[0]]
+      const raw: Record<string, string>[] = XLSX.utils.sheet_to_json(ws, { defval: "" })
+      if (!raw.length) { alert("Planilha vazia ou sem dados reconhecíveis."); return }
+
+      // Normalize header keys: lowercase, remove accents/spaces
+      const normalize = (s: string) =>
+        s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_\-/]+/g, "")
+
+      const colMap = (row: Record<string, string>, candidates: string[]): string => {
+        const keys = Object.keys(row)
+        for (const c of candidates) {
+          const found = keys.find((k) => normalize(k) === normalize(c))
+          if (found) return (row[found] ?? "").toString().trim()
+        }
+        return ""
+      }
+
+      const parsed: ImportRow[] = raw
+        .map((row) => {
+          const cnpjRaw = colMap(row, ["cnpj", "cnpjbasico", "nr cnpj", "cnpj basico"])
+          const cnpj = cnpjRaw.replace(/\D/g, "").padStart(14, "0")
+          if (cnpj.replace(/0/g, "").length === 0) return null // skip empty CNPJs
+          return {
+            companyName: colMap(row, ["razao social", "razaosocial", "empresa", "nome empresa", "company"]) || cnpj,
+            tradeName: colMap(row, ["nome fantasia", "nomefantasia", "fantasia", "trade name"]),
+            cnpj,
+            contactName: colMap(row, ["contato", "responsavel", "nome contato", "contact"]),
+            email: colMap(row, ["email", "e-mail", "mail"]),
+            phone: colMap(row, ["telefone", "celular", "fone", "phone", "whatsapp"]),
+            active: true,
+          } satisfies ImportRow
+        })
+        .filter(Boolean) as ImportRow[]
+
+      setImportRows(parsed)
+      setShowImportPreview(true)
+    }
+    reader.readAsArrayBuffer(file)
+  }
+
+  const handleConfirmImport = async () => {
+    if (!importRows.length) return
+    setImportLoading(true)
+    const result = await bulkAddClients(importRows)
+    setImportResult(result)
+    setImportLoading(false)
+    setShowImportPreview(false)
+    setImportRows([])
+    setImportFileName("")
+    // Refresh client list
+    getClients().then(setClients)
+  }
 
   // ── Orders state ──────────────────────────────────────────────────────────
   const [selectedOrderClient, setSelectedOrderClient] = useState<Client | null>(null)
@@ -885,12 +956,92 @@ export default function AdminPage() {
                     <Input placeholder="Buscar por nome ou CNPJ..." value={clientSearch} onChange={(e) => setClientSearch(e.target.value)} className="pl-9" />
                   </div>
                   {!showClientForm && (
-                    <Button onClick={() => { resetClientForm(); setShowClientForm(true) }} className="bg-[#0F172A] hover:bg-[#1E293B] text-white shrink-0">
-                      <Plus className="h-4 w-4 mr-2" />Novo Cliente
-                    </Button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label className="cursor-pointer">
+                        <div className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-border/60 bg-white text-sm font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors">
+                          <Upload className="h-4 w-4" />
+                          <span className="hidden sm:inline">Importar Excel</span>
+                        </div>
+                        <input type="file" accept=".xlsx,.xls,.csv" onChange={handleImportFile} className="hidden" />
+                      </label>
+                      <Button onClick={() => { resetClientForm(); setShowClientForm(true) }} className="bg-[#0F172A] hover:bg-[#1E293B] text-white">
+                        <Plus className="h-4 w-4 mr-2" />Novo Cliente
+                      </Button>
+                    </div>
                   )}
                 </div>
               </div>
+
+              {/* Import result banner */}
+              {importResult && (
+                <div className={`mb-4 rounded-xl border px-4 py-3 text-sm flex items-start justify-between gap-3 ${importResult.errors.length === 0 ? "bg-green-50 border-green-200 text-green-800" : "bg-amber-50 border-amber-200 text-amber-800"}`}>
+                  <div>
+                    <p className="font-semibold">{importResult.added} cliente{importResult.added !== 1 ? "s" : ""} importado{importResult.added !== 1 ? "s" : ""} com sucesso.</p>
+                    {importResult.errors.length > 0 && (
+                      <ul className="mt-1 list-disc list-inside text-xs space-y-0.5">
+                        {importResult.errors.map((e, i) => <li key={i}>{e}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                  <button onClick={() => setImportResult(null)} className="shrink-0 text-current opacity-60 hover:opacity-100"><X className="h-4 w-4" /></button>
+                </div>
+              )}
+
+              {/* Import preview */}
+              {showImportPreview && importRows.length > 0 && (
+                <Card className="mb-6 border-border/60 shadow-sm">
+                  <CardHeader className="pb-2 pt-5 px-5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                          <FileText className="h-4 w-4" />
+                          Pré-visualização · {importFileName}
+                        </CardTitle>
+                        <CardDescription className="text-xs mt-0.5">
+                          {importRows.length} linha{importRows.length !== 1 ? "s" : ""} detectada{importRows.length !== 1 ? "s" : ""}. Revise antes de confirmar.
+                        </CardDescription>
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => { setShowImportPreview(false); setImportRows([]) }}>Cancelar</Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="px-5 pb-5 space-y-4">
+                    <div className="rounded-lg border border-border/60 overflow-auto max-h-72">
+                      <table className="w-full text-xs">
+                        <thead className="bg-muted/60 sticky top-0">
+                          <tr>
+                            {["CNPJ", "Razão Social", "Nome Fantasia", "Contato", "E-mail", "Telefone"].map((h) => (
+                              <th key={h} className="px-3 py-2 text-left font-semibold text-muted-foreground uppercase tracking-wide whitespace-nowrap">{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {importRows.slice(0, 50).map((row, i) => (
+                            <tr key={i} className="border-t border-border/40 hover:bg-muted/20">
+                              <td className="px-3 py-1.5 font-mono whitespace-nowrap">{formatCnpj(row.cnpj)}</td>
+                              <td className="px-3 py-1.5 max-w-48 truncate">{row.companyName}</td>
+                              <td className="px-3 py-1.5 max-w-36 truncate text-muted-foreground">{row.tradeName || "—"}</td>
+                              <td className="px-3 py-1.5 whitespace-nowrap">{row.contactName || "—"}</td>
+                              <td className="px-3 py-1.5 whitespace-nowrap">{row.email || "—"}</td>
+                              <td className="px-3 py-1.5 whitespace-nowrap">{row.phone || "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {importRows.length > 50 && (
+                        <p className="text-xs text-muted-foreground text-center py-2 border-t border-border/40">
+                          + {importRows.length - 50} linhas não exibidas
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex gap-3">
+                      <Button onClick={handleConfirmImport} disabled={importLoading} className="bg-[#0F172A] hover:bg-[#1E293B] text-white">
+                        {importLoading ? "Importando..." : `Confirmar importação (${importRows.length})`}
+                      </Button>
+                      <Button variant="outline" onClick={() => { setShowImportPreview(false); setImportRows([]) }}>Cancelar</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Client list */}
               {filteredClients.length === 0 ? (

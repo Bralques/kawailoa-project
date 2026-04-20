@@ -10,6 +10,7 @@ import { getOrdersByClient, type Order } from "@/lib/orders"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { LogOut, Settings, Download, FileText, FileSpreadsheet, Package, Calendar } from "lucide-react"
+import { ClientProfileBadge } from "@/components/client-profile-badge"
 
 function fileIcon(name: string) {
   const ext = name.split(".").pop()?.toLowerCase()
@@ -59,7 +60,8 @@ export default function PedidosPage() {
               <Image src="/logo-dark.png" alt="Kawailoa" width={110} height={40} className="h-9 w-auto object-contain" priority />
               <ClientNav />
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
+              <ClientProfileBadge />
               {userRole === "admin" && (
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/admin">

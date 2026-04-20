@@ -10,6 +10,7 @@ import { LogOut, Package, ExternalLink, Settings, BookOpen, ChevronRight } from 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { ClientNav } from "@/components/client-nav"
+import { ClientProfileBadge } from "@/components/client-profile-badge"
 
 const BRAND_CARDS = [
   {
@@ -99,7 +100,8 @@ export default function CatalogsPage() {
               <Image src="/logo-dark.png" alt="Kawailoa" width={110} height={40} className="h-9 w-auto object-contain" priority />
               <ClientNav />
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
+              <ClientProfileBadge />
               {userRole === "admin" && (
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/admin">

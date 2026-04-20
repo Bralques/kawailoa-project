@@ -44,6 +44,44 @@ function rowToClient(row: ClientRow): Client {
   }
 }
 
+export async function getClientById(id: string): Promise<Client | null> {
+  const { data, error } = await supabase.from("clients").select("*").eq("id", id).single()
+  if (error || !data) return null
+  return rowToClient(data as ClientRow)
+}
+
+export async function bulkAddClients(
+  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount">>
+): Promise<{ added: number; errors: string[] }> {
+  const errors: string[] = []
+  let added = 0
+
+  // Insert in chunks of 50 to avoid request size limits
+  const CHUNK = 50
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK).map((r) => ({
+      company_name: r.companyName,
+      trade_name: r.tradeName || null,
+      cnpj: r.cnpj.replace(/\D/g, "").padStart(14, "0"),
+      contact_name: r.contactName || "",
+      email: r.email || "",
+      phone: r.phone || "",
+      active: r.active,
+    }))
+    const { data, error } = await supabase
+      .from("clients")
+      .upsert(chunk, { onConflict: "cnpj", ignoreDuplicates: false })
+      .select("id")
+    if (error) {
+      errors.push(`Lote ${Math.floor(i / CHUNK) + 1}: ${error.message}`)
+    } else {
+      added += data?.length ?? chunk.length
+    }
+  }
+
+  return { added, errors }
+}
+
 export async function getClients(): Promise<Client[]> {
   const { data, error } = await supabase
     .from("clients")
