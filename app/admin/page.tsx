@@ -155,8 +155,8 @@ export default function AdminPage() {
           const cnpj = cnpjRaw.replace(/\D/g, "").padStart(14, "0")
           if (cnpj.replace(/0/g, "").length === 0) return null // skip empty CNPJs
           return {
-            companyName: colMap(row, ["razao social", "razaosocial", "empresa", "nome empresa", "company"]) || cnpj,
-            tradeName: colMap(row, ["nome fantasia", "nomefantasia", "fantasia", "trade name"]),
+            companyName: colMap(row, ["razao_social", "razao social", "razaosocial", "empresa", "nome empresa", "company"]) || cnpj,
+            tradeName: colMap(row, ["cliente_atacado", "nome fantasia", "nomefantasia", "fantasia", "trade name"]),
             cnpj,
             contactName: colMap(row, ["contato", "responsavel", "nome contato", "contact"]),
             email: colMap(row, ["email", "e-mail", "mail"]),
