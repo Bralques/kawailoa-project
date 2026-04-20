@@ -22,7 +22,7 @@ export function Hero() {
 
         <h1 className="hero-title text-white mb-1 md:mb-2 leading-none">MODA &</h1>
         <h1 className="hero-title mb-6 md:mb-8 leading-none">
-          <span className="gradient-text-gold">ACESSÓRIOS</span>
+          <span className="gradient-text-blue">ACESSÓRIOS</span>
         </h1>
 
         <p className="text-sm md:text-lg text-white/85 text-balance mb-8 md:mb-10 max-w-xl md:max-w-2xl mx-auto font-light px-2">
@@ -34,7 +34,7 @@ export function Hero() {
           <Button
             asChild
             size="lg"
-            className="text-base bg-gradient-to-r from-amber-400 to-yellow-600 hover:from-amber-500 hover:to-yellow-700 text-black font-semibold rounded-full px-8 gap-2 border-0"
+            className="text-base bg-gradient-to-r from-blue-500 to-blue-700 hover:from-blue-600 hover:to-blue-800 text-white font-semibold rounded-full px-8 gap-2 border-0"
           >
             <Link href="#seja-revendedor">
               <UserPlus className="h-5 w-5" />

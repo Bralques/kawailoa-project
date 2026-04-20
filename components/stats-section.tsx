@@ -20,7 +20,7 @@ export function StatsSection() {
   ]
 
   return (
-    <section className="bg-gradient-to-r from-[#0F172A] to-[#24739A] py-16 md:py-20">
+    <section className="bg-linear-to-r from-[#0F172A] to-[#24739A] py-16 md:py-20">
       <div className="container max-w-6xl mx-auto px-4">
         <div className="grid md:grid-cols-3 gap-8 md:gap-12">
           {stats.map((stat, index) => (
@@ -29,8 +29,8 @@ export function StatsSection() {
               className="text-center bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-8"
             >
               <div className="flex justify-center mb-4">
-                <div className="rounded-full bg-primary/20 p-4">
-                  <stat.icon className="h-8 w-8 text-primary" />
+                <div className="rounded-full bg-white/20 p-4">
+                  <stat.icon className="h-8 w-8 text-white" />
                 </div>
               </div>
               <div className="text-4xl md:text-5xl font-bold text-white mb-2">{stat.value}</div>
