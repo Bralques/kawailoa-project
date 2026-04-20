@@ -11,6 +11,10 @@ const PRODUCT_LINES = [
     name: "Óculos",
     image: "https://images.unsplash.com/photo-1577803645773-f96470509666?q=80&w=800",
   },
+  {
+    name: "Calçados",
+    image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?q=80&w=800",
+  },
 ]
 
 export function ProductLinesSection() {
@@ -30,7 +34,7 @@ export function ProductLinesSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 md:gap-6">
           {PRODUCT_LINES.map((item) => (
             <div
               key={item.name}

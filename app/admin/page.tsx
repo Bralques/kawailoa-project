@@ -129,45 +129,74 @@ export default function AdminPage() {
     setImportResult(null)
     setImportFileName(file.name)
     const reader = new FileReader()
+    reader.onerror = () => alert("Erro ao ler o arquivo. Tente novamente.")
     reader.onload = (ev) => {
-      const data = new Uint8Array(ev.target?.result as ArrayBuffer)
-      const wb = XLSX.read(data, { type: "array" })
-      const ws = wb.Sheets[wb.SheetNames[0]]
-      const raw: Record<string, string>[] = XLSX.utils.sheet_to_json(ws, { defval: "" })
-      if (!raw.length) { alert("Planilha vazia ou sem dados reconhecíveis."); return }
+      try {
+        const data = new Uint8Array(ev.target?.result as ArrayBuffer)
+        const wb = XLSX.read(data, { type: "array" })
+        const ws = wb.Sheets[wb.SheetNames[0]]
+        const raw: Record<string, string>[] = XLSX.utils.sheet_to_json(ws, { defval: "" })
 
-      // Normalize header keys: lowercase, remove accents/spaces
-      const normalize = (s: string) =>
-        s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_\-/]+/g, "")
+        if (!raw.length) { alert("Planilha vazia ou sem dados reconhecíveis."); return }
 
-      const colMap = (row: Record<string, string>, candidates: string[]): string => {
-        const keys = Object.keys(row)
-        for (const c of candidates) {
-          const found = keys.find((k) => normalize(k) === normalize(c))
-          if (found) return (row[found] ?? "").toString().trim()
+        // Show available headers so user can debug column name issues
+        const headers = Object.keys(raw[0])
+
+        // Normalize: lowercase, remove accents and separators
+        const normalize = (s: string) =>
+          String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_\-./]+/g, "")
+
+        const colMap = (row: Record<string, string>, candidates: string[]): string => {
+          const keys = Object.keys(row)
+          for (const c of candidates) {
+            const found = keys.find((k) => normalize(k) === normalize(c))
+            if (found) return (row[found] ?? "").toString().trim()
+          }
+          return ""
         }
-        return ""
+
+        // Auto-detect CNPJ column: any column whose values look like CNPJs (8-14 digits)
+        const detectCnpjColumn = (row: Record<string, string>): string => {
+          // First try known names
+          const byName = colMap(row, ["cnpj", "nr_cnpj", "nrcnpj", "cnpjbasico", "cnpj basico", "nr cnpj", "nr. cnpj", "cpf cnpj", "cpfcnpj"])
+          if (byName) return byName
+          // Fallback: look for a column whose value contains 8+ digits
+          for (const key of Object.keys(row)) {
+            const digits = String(row[key] ?? "").replace(/\D/g, "")
+            if (digits.length >= 8 && digits.length <= 14) return String(row[key])
+          }
+          return ""
+        }
+
+        const parsed: ImportRow[] = raw
+          .map((row) => {
+            const cnpjRaw = detectCnpjColumn(row)
+            const cnpj = cnpjRaw.replace(/\D/g, "").padStart(14, "0")
+            if (cnpj.replace(/0/g, "").length === 0) return null
+            return {
+              companyName: colMap(row, ["razao_social", "razao social", "razaosocial", "empresa", "nome empresa", "company"]) || cnpj,
+              tradeName: colMap(row, ["cliente_atacado", "nome fantasia", "nomefantasia", "fantasia", "trade name"]),
+              cnpj,
+              contactName: colMap(row, ["contato", "responsavel", "nome contato", "contact"]),
+              email: colMap(row, ["email", "e-mail", "mail"]),
+              phone: colMap(row, ["telefone", "celular", "fone", "phone", "whatsapp"]),
+              active: true,
+            } satisfies ImportRow
+          })
+          .filter(Boolean) as ImportRow[]
+
+        if (!parsed.length) {
+          alert(
+            `Nenhuma linha com CNPJ válido encontrada.\n\nColunas detectadas na planilha:\n${headers.join(", ")}\n\nVerifique se o arquivo está correto.`
+          )
+          return
+        }
+
+        setImportRows(parsed)
+        setShowImportPreview(true)
+      } catch (err) {
+        alert(`Erro ao processar o arquivo: ${err instanceof Error ? err.message : String(err)}`)
       }
-
-      const parsed: ImportRow[] = raw
-        .map((row) => {
-          const cnpjRaw = colMap(row, ["cnpj", "cnpjbasico", "nr cnpj", "cnpj basico"])
-          const cnpj = cnpjRaw.replace(/\D/g, "").padStart(14, "0")
-          if (cnpj.replace(/0/g, "").length === 0) return null // skip empty CNPJs
-          return {
-            companyName: colMap(row, ["razao_social", "razao social", "razaosocial", "empresa", "nome empresa", "company"]) || cnpj,
-            tradeName: colMap(row, ["cliente_atacado", "nome fantasia", "nomefantasia", "fantasia", "trade name"]),
-            cnpj,
-            contactName: colMap(row, ["contato", "responsavel", "nome contato", "contact"]),
-            email: colMap(row, ["email", "e-mail", "mail"]),
-            phone: colMap(row, ["telefone", "celular", "fone", "phone", "whatsapp"]),
-            active: true,
-          } satisfies ImportRow
-        })
-        .filter(Boolean) as ImportRow[]
-
-      setImportRows(parsed)
-      setShowImportPreview(true)
     }
     reader.readAsArrayBuffer(file)
   }
