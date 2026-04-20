@@ -16,21 +16,21 @@ export function Hero() {
       </div>
 
       <div className="container relative z-10 text-center px-4">
-        <p className="text-white/70 text-sm md:text-base uppercase tracking-[0.3em] font-medium mb-6">
+        <p className="text-white/70 text-xs md:text-sm uppercase tracking-[0.25em] font-medium mb-4 md:mb-6">
           Representação Comercial
         </p>
 
-        <h1 className="hero-title text-white mb-2 leading-none">MODA &</h1>
-        <h1 className="hero-title mb-8 leading-none">
+        <h1 className="hero-title text-white mb-1 md:mb-2 leading-none">MODA &</h1>
+        <h1 className="hero-title mb-6 md:mb-8 leading-none">
           <span className="gradient-text-gold">ACESSÓRIOS</span>
         </h1>
 
-        <p className="text-lg md:text-xl text-white/85 text-balance mb-10 max-w-2xl mx-auto font-light">
+        <p className="text-sm md:text-lg text-white/85 text-balance mb-8 md:mb-10 max-w-xl md:max-w-2xl mx-auto font-light px-2">
           Conectamos marcas selecionadas aos melhores pontos de venda,
           com atendimento personalizado e catálogos exclusivos para revendedores.
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
+        <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center items-center mb-12 md:mb-16">
           <Button
             asChild
             size="lg"

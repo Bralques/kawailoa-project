@@ -1,35 +1,15 @@
 const PRODUCT_LINES = [
   {
-    name: "Jaquetas",
-    image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?q=80&w=600",
+    name: "Confecção",
+    image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?q=80&w=800",
   },
   {
-    name: "Calças",
-    image: "https://images.unsplash.com/photo-1542272604-787c3835535d?q=80&w=600",
+    name: "Acessórios",
+    image: "https://images.unsplash.com/photo-1611085583191-a3b181a88401?q=80&w=800",
   },
   {
-    name: "Camisetas",
-    image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?q=80&w=600",
-  },
-  {
-    name: "Moletons",
-    image: "https://images.unsplash.com/photo-1556821840-3a63f15732ce?q=80&w=600",
-  },
-  {
-    name: "Meias",
-    image: "https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?q=80&w=600",
-  },
-  {
-    name: "Bonés",
-    image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?q=80&w=600",
-  },
-  {
-    name: "Bolsas",
-    image: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?q=80&w=600",
-  },
-  {
-    name: "Garrafinhas",
-    image: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?q=80&w=600",
+    name: "Óculos",
+    image: "https://images.unsplash.com/photo-1577803645773-f96470509666?q=80&w=800",
   },
 ]
 
@@ -37,7 +17,7 @@ export function ProductLinesSection() {
   return (
     <section className="py-16 md:py-24 bg-white">
       <div className="container mx-auto px-4 md:px-6">
-        <div className="text-center mb-12">
+        <div className="text-center mb-10 md:mb-14">
           <p className="text-xs uppercase tracking-[0.25em] text-amber-500 font-semibold mb-3">
             Portfólio Completo
           </p>
@@ -50,24 +30,24 @@ export function ProductLinesSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
           {PRODUCT_LINES.map((item) => (
             <div
               key={item.name}
-              className="group relative overflow-hidden rounded-2xl aspect-square cursor-pointer shadow-sm hover:shadow-lg transition-shadow duration-300"
+              className="group relative overflow-hidden rounded-2xl aspect-4/3 cursor-pointer shadow-sm hover:shadow-xl transition-shadow duration-300"
             >
               <img
                 src={item.image}
                 alt={item.name}
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between">
-                <span className="text-white font-semibold text-base leading-tight">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between">
+                <span className="text-white font-bold text-xl leading-tight drop-shadow">
                   {item.name}
                 </span>
-                <span className="h-7 w-7 rounded-full bg-amber-400 flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <span className="h-8 w-8 rounded-full bg-amber-400 flex items-center justify-center flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                  <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
                     <path d="M2 6h8M6 2l4 4-4 4" stroke="#0F172A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 </span>
