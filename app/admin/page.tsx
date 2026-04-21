@@ -16,7 +16,7 @@ import {
   X, Pencil, Search, Star, Tag, Layers, SlidersHorizontal,
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
-  ClipboardList, Download, Calendar, ChevronLeft,
+  ClipboardList, Download, Calendar, ChevronLeft, Menu,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -56,8 +56,19 @@ const MATERIAL_TYPE_CONFIG: Record<string, { icon: LucideIcon; color: string; bg
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
+const ADMIN_TABS = [
+  { value: "products",  label: "Produtos",   icon: Package },
+  { value: "catalogs",  label: "Catálogos",  icon: FileText },
+  { value: "marketing", label: "Marketing",  icon: Megaphone },
+  { value: "clientes",  label: "Clientes",   icon: Users },
+  { value: "pedidos",   label: "Pedidos",    icon: ClipboardList },
+]
+
 export default function AdminPage() {
   const router = useRouter()
+  const [adminTab, setAdminTab] = useState("products")
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mobileTabOpen, setMobileTabOpen] = useState(false)
 
   const handleLogout = () => {
     logout()
@@ -510,33 +521,95 @@ export default function AdminPage() {
 
         {/* Header */}
         <header className="border-b border-border/40 bg-white sticky top-0 z-40 shadow-sm">
-          <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-6">
+          <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 md:px-6">
             <div className="flex items-center gap-3">
               <Image src="/logo-dark.png" alt="Kawailoa" width={110} height={40} className="h-9 w-auto object-contain" priority />
               <span className="text-xs text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full border border-border/60">Admin</span>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" asChild><Link href="/catalogs">Catálogos</Link></Button>
-              <Button variant="ghost" size="sm" asChild><Link href="/marketing">Marketing</Link></Button>
-              <Button variant="ghost" size="sm" asChild><Link href="/pronta-entrega">Loja</Link></Button>
-              <Button variant="outline" size="sm" asChild><Link href="/">← Site</Link></Button>
+              {/* Desktop nav links */}
+              <div className="hidden sm:flex items-center gap-2">
+                <Button variant="ghost" size="sm" asChild><Link href="/catalogs">Catálogos</Link></Button>
+                <Button variant="ghost" size="sm" asChild><Link href="/marketing">Marketing</Link></Button>
+                <Button variant="ghost" size="sm" asChild><Link href="/pronta-entrega">Loja</Link></Button>
+                <Button variant="outline" size="sm" asChild><Link href="/">← Site</Link></Button>
+              </div>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
                 <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline ml-1.5">Sair</span>
               </Button>
+              {/* Mobile hamburger */}
+              <button
+                className="sm:hidden h-8 w-8 flex items-center justify-center rounded-lg border border-border/60 bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                onClick={() => { setMobileMenuOpen((v) => !v); setMobileTabOpen(false) }}
+                aria-label="Menu"
+              >
+                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
             </div>
           </div>
+          {/* Mobile nav dropdown */}
+          {mobileMenuOpen && (
+            <div className="sm:hidden border-t border-border/40 bg-white">
+              {[
+                { label: "Ver Catálogos", href: "/catalogs" },
+                { label: "Ver Marketing", href: "/marketing" },
+                { label: "Ver Loja",      href: "/pronta-entrega" },
+                { label: "← Voltar ao Site", href: "/" },
+              ].map(({ label, href }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium border-b border-border/40 last:border-0 text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors"
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          )}
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-6">
-          <Tabs defaultValue="products" className="w-full">
-            <TabsList className="mb-8 bg-white border border-border/60 shadow-sm p-1 h-auto flex-wrap gap-1">
-              <TabsTrigger value="products"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Package className="h-4 w-4" />Produtos</TabsTrigger>
-              <TabsTrigger value="catalogs"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><FileText className="h-4 w-4" />Catálogos</TabsTrigger>
-              <TabsTrigger value="marketing" className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Megaphone className="h-4 w-4" />Marketing</TabsTrigger>
-              <TabsTrigger value="clientes"  className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><Users className="h-4 w-4" />Clientes</TabsTrigger>
-              <TabsTrigger value="pedidos"   className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2"><ClipboardList className="h-4 w-4" />Pedidos</TabsTrigger>
+        <main className="max-w-7xl mx-auto py-8 px-4 md:px-6">
+          <Tabs value={adminTab} onValueChange={setAdminTab} className="w-full">
+            {/* Desktop tab bar */}
+            <TabsList className="hidden sm:flex mb-8 bg-white border border-border/60 shadow-sm p-1 h-auto gap-1">
+              {ADMIN_TABS.map(({ value, label, icon: Icon }) => (
+                <TabsTrigger key={value} value={value} className="gap-2 data-[state=active]:bg-[#0F172A] data-[state=active]:text-white rounded-md px-4 py-2">
+                  <Icon className="h-4 w-4" />{label}
+                </TabsTrigger>
+              ))}
             </TabsList>
+
+            {/* Mobile tab picker */}
+            <div className="sm:hidden mb-6">
+              <button
+                onClick={() => setMobileTabOpen((v) => !v)}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-border/60 bg-white shadow-sm text-sm font-semibold text-[#0F172A]"
+              >
+                <span className="flex items-center gap-2">
+                  {(() => { const t = ADMIN_TABS.find((t) => t.value === adminTab)!; return <><t.icon className="h-4 w-4" />{t.label}</> })()}
+                </span>
+                <Menu className="h-4 w-4 text-muted-foreground" />
+              </button>
+              {mobileTabOpen && (
+                <div className="mt-1 rounded-xl border border-border/60 bg-white shadow-lg overflow-hidden">
+                  {ADMIN_TABS.map(({ value, label, icon: Icon }) => (
+                    <button
+                      key={value}
+                      onClick={() => { setAdminTab(value); setMobileTabOpen(false) }}
+                      className={`w-full flex items-center gap-3 px-4 py-3.5 text-sm font-medium border-b border-border/40 last:border-0 transition-colors ${
+                        adminTab === value
+                          ? "bg-[#0F172A] text-white"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />{label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* ═══════════════════════════════════════════════════════════════
                 PRODUTOS TAB
