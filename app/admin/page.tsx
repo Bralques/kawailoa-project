@@ -32,7 +32,7 @@ import {
 } from "@/lib/clients"
 import * as XLSX from "xlsx"
 import {
-  getMarketingMaterials, addMaterial, deleteMaterial,
+  getMarketingMaterials, addMaterial, updateMaterial, deleteMaterial,
   MATERIAL_TYPES, type MarketingMaterial, type MaterialType,
 } from "@/lib/marketing"
 import {
@@ -106,6 +106,7 @@ export default function AdminPage() {
 
   // ── Marketing state ────────────────────────────────────────────────────────
   const [materials, setMaterials] = useState<MarketingMaterial[]>([])
+  const [editingMaterial, setEditingMaterial] = useState<MarketingMaterial | null>(null)
   const [mBrand, setMBrand] = useState("")
   const [mType, setMType] = useState<MaterialType | "">("")
   const [mTitle, setMTitle] = useState("")
@@ -391,14 +392,26 @@ export default function AdminPage() {
   const clearFilters = () => { setProductSearch(""); setFilterBrand("all"); setFilterCategory("all"); setFilterStock("all"); setFilterFeatured("all") }
 
   // ── Marketing handlers ─────────────────────────────────────────────────────
-  const resetMaterialForm = () => { setMBrand(""); setMType(""); setMTitle(""); setMDescription(""); setMLink(""); setMCollection("") }
+  const resetMaterialForm = () => {
+    setEditingMaterial(null)
+    setMBrand(""); setMType(""); setMTitle(""); setMDescription(""); setMLink(""); setMCollection("")
+  }
+
+  const loadMaterialForEdit = (m: MarketingMaterial) => {
+    setEditingMaterial(m)
+    setMBrand(m.brand); setMType(m.type); setMTitle(m.title)
+    setMDescription(m.description); setMLink(m.link); setMCollection(m.collection)
+  }
 
   const handleAddMaterial = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!mBrand || !mType || !mTitle || !mLink) { alert("Preencha marca, tipo, título e link"); return }
-    await addMaterial({ brand: mBrand, type: mType as MaterialType, title: mTitle, description: mDescription, link: mLink, collection: mCollection })
+    if (editingMaterial) {
+      await updateMaterial(editingMaterial.id, { brand: mBrand, type: mType as MaterialType, title: mTitle, description: mDescription, link: mLink, collection: mCollection })
+    } else {
+      await addMaterial({ brand: mBrand, type: mType as MaterialType, title: mTitle, description: mDescription, link: mLink, collection: mCollection })
+    }
     setMaterials(await getMarketingMaterials()); resetMaterialForm()
-    alert("Material adicionado!")
   }
 
   const handleDeleteMaterial = async (id: string) => {
@@ -904,9 +917,16 @@ export default function AdminPage() {
             <TabsContent value="marketing">
               <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Material de Marketing</h2><p className="text-sm text-muted-foreground">Adicione links de Drive, OneDrive ou Dropbox para os clientes acessarem</p></div>
               <div className="grid gap-6 lg:grid-cols-2">
-                {/* Add form */}
+                {/* Add / Edit form */}
                 <Card className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Plus className="h-4 w-4" />Adicionar Material</CardTitle></CardHeader>
+                  <CardHeader className="pb-3 pt-5 px-5">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                        {editingMaterial ? <><Pencil className="h-4 w-4" />Editar Material</> : <><Plus className="h-4 w-4" />Adicionar Material</>}
+                      </CardTitle>
+                      {editingMaterial && <Button variant="outline" size="sm" onClick={resetMaterialForm}>Cancelar</Button>}
+                    </div>
+                  </CardHeader>
                   <CardContent className="px-5 pb-5">
                     <form onSubmit={handleAddMaterial} className="space-y-4">
                       <div className="grid grid-cols-2 gap-3">
@@ -939,7 +959,9 @@ export default function AdminPage() {
                         </div>
                         <p className="text-xs text-muted-foreground/60">Google Drive, OneDrive, Dropbox ou qualquer link</p>
                       </div>
-                      <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white"><Plus className="mr-2 h-4 w-4" />Adicionar Material</Button>
+                      <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white">
+                        {editingMaterial ? <><Pencil className="mr-2 h-4 w-4" />Salvar Alterações</> : <><Plus className="mr-2 h-4 w-4" />Adicionar Material</>}
+                      </Button>
                     </form>
                   </CardContent>
                 </Card>
@@ -967,6 +989,7 @@ export default function AdminPage() {
                                   </div>
                                   <div className="flex items-center gap-1 shrink-0">
                                     <Button variant="ghost" size="icon" className="h-7 w-7" asChild><a href={material.link} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" /></a></Button>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-muted" onClick={() => loadMaterialForEdit(material)}><Pencil className="h-3.5 w-3.5" /></Button>
                                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteMaterial(material.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                                   </div>
                                 </div>

@@ -75,6 +75,15 @@ export async function addMaterial(
   return rowToMaterial(row as MaterialRow)
 }
 
+export async function updateMaterial(
+  id: string,
+  data: Partial<Omit<MarketingMaterial, "id" | "createdAt">>
+): Promise<{ error: string | null }> {
+  const { error } = await supabase.from("marketing_materials").update(data).eq("id", id)
+  if (error) return { error: error.message }
+  return { error: null }
+}
+
 export async function deleteMaterial(id: string): Promise<void> {
   const { error } = await supabase.from("marketing_materials").delete().eq("id", id)
   if (error) console.error(error?.message ?? error)
