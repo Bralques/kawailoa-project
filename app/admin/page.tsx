@@ -251,8 +251,8 @@ export default function AdminPage() {
 
   // ── Catalog handlers ───────────────────────────────────────────────────────
   const uploadFile = async (kind: "image" | "pdf", file: File) => {
-    const MAX = 200 * 1024 * 1024
-    if (file.size > MAX) throw new Error("Arquivo muito grande (max 200MB)")
+    const MAX = 50 * 1024 * 1024
+    if (file.size > MAX) throw new Error("Arquivo muito grande (max 50MB)")
 
     const dir = kind === "pdf" ? "pdfs" : "images"
     const ext = file.name.includes(".") ? file.name.split(".").pop() : kind === "pdf" ? "pdf" : "jpg"
