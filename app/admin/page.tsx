@@ -444,12 +444,18 @@ export default function AdminPage() {
     await updateClient(id, { active }); setClients(await getClients())
   }
 
-  const filteredClients = clients.filter((c) =>
-    !clientSearch ||
-    c.companyName.toLowerCase().includes(clientSearch.toLowerCase()) ||
-    c.cnpj.includes(clientSearch.replace(/\D/g, "")) ||
-    c.contactName.toLowerCase().includes(clientSearch.toLowerCase())
-  )
+  const filteredClients = clients.filter((c) => {
+    if (!clientSearch) return true
+    const q = clientSearch.toLowerCase()
+    const digits = clientSearch.replace(/\D/g, "")
+    return (
+      c.companyName.toLowerCase().includes(q) ||
+      c.tradeName.toLowerCase().includes(q) ||
+      c.contactName.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q) ||
+      (digits && c.cnpj.includes(digits))
+    )
+  })
 
   // Client metrics
   const activeClients   = clients.filter((c) => c.active).length
