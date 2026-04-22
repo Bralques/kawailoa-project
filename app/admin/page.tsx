@@ -514,11 +514,17 @@ export default function AdminPage() {
     if (selectedOrderClient) setClientOrders(await getOrdersByClient(selectedOrderClient.id))
   }
 
-  const filteredOrderClients = clients.filter((c) =>
-    !orderClientSearch ||
-    c.companyName.toLowerCase().includes(orderClientSearch.toLowerCase()) ||
-    c.cnpj.includes(orderClientSearch.replace(/\D/g, ""))
-  )
+  const filteredOrderClients = clients.filter((c) => {
+    if (!orderClientSearch) return true
+    const q = orderClientSearch.toLowerCase()
+    const digits = orderClientSearch.replace(/\D/g, "")
+    return (
+      c.companyName.toLowerCase().includes(q) ||
+      c.tradeName.toLowerCase().includes(q) ||
+      c.contactName.toLowerCase().includes(q) ||
+      (digits && c.cnpj.includes(digits))
+    )
+  })
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
