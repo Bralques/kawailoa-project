@@ -16,7 +16,7 @@ import {
   X, Pencil, Search, Star, Tag, Layers, SlidersHorizontal,
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
-  ClipboardList, Download, Calendar, ChevronLeft, Menu,
+  ClipboardList, Download, Calendar, ChevronLeft, Menu, BarChart2, ArrowUpDown,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -57,18 +57,101 @@ const MATERIAL_TYPE_CONFIG: Record<string, { icon: LucideIcon; color: string; bg
 // ─── Component ───────────────────────────────────────────────────────────────
 
 const ADMIN_TABS = [
-  { value: "products",  label: "Produtos",   icon: Package },
-  { value: "catalogs",  label: "Catálogos",  icon: FileText },
-  { value: "marketing", label: "Marketing",  icon: Megaphone },
-  { value: "clientes",  label: "Clientes",   icon: Users },
-  { value: "pedidos",   label: "Pedidos",    icon: ClipboardList },
+  { value: "products",    label: "Produtos",     icon: Package },
+  { value: "catalogs",    label: "Catálogos",    icon: FileText },
+  { value: "marketing",   label: "Marketing",    icon: Megaphone },
+  { value: "clientes",    label: "Clientes",     icon: Users },
+  { value: "pedidos",     label: "Pedidos",      icon: ClipboardList },
+  { value: "faturamento", label: "Faturamento",  icon: BarChart2 },
 ]
+
+// ─── Faturamento types ────────────────────────────────────────────────────────
+interface FatRow { store: string; brands: Record<string, number>; total: number }
+
+function parseFaturamento(file: File): Promise<{ rows: FatRow[]; brands: string[]; fileName: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error("Erro ao ler arquivo"))
+    reader.onload = (ev) => {
+      try {
+        const data = new Uint8Array(ev.target?.result as ArrayBuffer)
+        const wb = XLSX.read(data, { type: "array" })
+        const ws = wb.Sheets[wb.SheetNames[0]]
+        const raw: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws, { defval: "" })
+
+        const pivot: Record<string, Record<string, number>> = {}
+        const brandSet = new Set<string>()
+
+        for (const row of raw) {
+          const store = String(row["nome_clifor"] ?? "").trim()
+          const brand = String(row["griffe"] ?? "").trim()
+          const valRaw = row[" valor_liquido "] ?? row["valor_liquido"] ?? 0
+          const val = parseFloat(String(valRaw)) || 0
+          if (!store || !brand) continue
+          if (!pivot[store]) pivot[store] = {}
+          pivot[store][brand] = (pivot[store][brand] ?? 0) + val
+          brandSet.add(brand)
+        }
+
+        const brands = [...brandSet].sort()
+        const rows: FatRow[] = Object.entries(pivot)
+          .map(([store, bvals]) => ({
+            store,
+            brands: bvals,
+            total: Object.values(bvals).reduce((a, b) => a + b, 0),
+          }))
+          .sort((a, b) => b.total - a.total)
+
+        resolve({ rows, brands, fileName: file.name })
+      } catch (err) {
+        reject(err)
+      }
+    }
+    reader.readAsArrayBuffer(file)
+  })
+}
 
 export default function AdminPage() {
   const router = useRouter()
   const [adminTab, setAdminTab] = useState("products")
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [mobileTabOpen, setMobileTabOpen] = useState(false)
+
+  // ── Faturamento state ──────────────────────────────────────────────────────
+  const [fatRows, setFatRows] = useState<FatRow[]>([])
+  const [fatBrands, setFatBrands] = useState<string[]>([])
+  const [fatFileName, setFatFileName] = useState("")
+  const [fatSearch, setFatSearch] = useState("")
+  const [fatLoading, setFatLoading] = useState(false)
+  const [fatSortBrand, setFatSortBrand] = useState<string>("total") // "total" | brand name
+
+  const handleFaturamentoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ""
+    if (!file) return
+    setFatLoading(true)
+    try {
+      const { rows, brands, fileName } = await parseFaturamento(file)
+      setFatRows(rows); setFatBrands(brands); setFatFileName(fileName)
+      setFatSearch(""); setFatSortBrand("total")
+    } catch (err) {
+      alert(`Erro: ${err instanceof Error ? err.message : String(err)}`)
+    } finally { setFatLoading(false) }
+  }
+
+  const fatFiltered = fatRows.filter((r) =>
+    !fatSearch || r.store.toLowerCase().includes(fatSearch.toLowerCase())
+  ).sort((a, b) => {
+    if (fatSortBrand === "total") return b.total - a.total
+    return (b.brands[fatSortBrand] ?? 0) - (a.brands[fatSortBrand] ?? 0)
+  })
+
+  const fatTotals = fatBrands.reduce<Record<string, number>>((acc, brand) => {
+    acc[brand] = fatRows.reduce((s, r) => s + (r.brands[brand] ?? 0), 0)
+    return acc
+  }, {})
+  const fatGrandTotal = fatRows.reduce((s, r) => s + r.total, 0)
+
+  const brl = (v: number) => v > 0 ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }) : "—"
 
   const handleLogout = () => {
     logout()
@@ -1380,6 +1463,135 @@ export default function AdminPage() {
                         )}
                       </CardContent>
                     </Card>
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                FATURAMENTO TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="faturamento">
+              <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-[#0F172A]">Faturamento por Loja</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Faça upload do Excel mensal para visualizar o resumo de compras por loja e marca.
+                  </p>
+                </div>
+                <label className="cursor-pointer shrink-0">
+                  <div className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg border text-sm font-medium transition-colors ${fatLoading ? "opacity-50 cursor-not-allowed border-border bg-muted text-muted-foreground" : "border-[#0F172A] bg-[#0F172A] text-white hover:bg-[#1E293B]"}`}>
+                    <Upload className="h-4 w-4" />
+                    {fatLoading ? "Processando..." : fatFileName ? "Trocar arquivo" : "Carregar Excel"}
+                  </div>
+                  <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFaturamentoFile} disabled={fatLoading} className="hidden" />
+                </label>
+              </div>
+
+              {!fatRows.length ? (
+                <div className="rounded-xl border-2 border-dashed border-border/60 bg-white py-20 text-center">
+                  <BarChart2 className="h-12 w-12 mx-auto mb-3 text-muted-foreground/20" />
+                  <h3 className="text-base font-semibold text-muted-foreground mb-1">Nenhum arquivo carregado</h3>
+                  <p className="text-sm text-muted-foreground/70">Carregue o Excel de faturamento para ver o resumo</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Summary cards */}
+                  <div className={`grid gap-4 ${fatBrands.length <= 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"}`}>
+                    <div className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                      <p className="text-xs text-muted-foreground mb-1">Total Geral</p>
+                      <p className="text-xl font-black text-[#0F172A]">{brl(fatGrandTotal)}</p>
+                      <p className="text-[10px] text-muted-foreground mt-1">{fatRows.length} lojas · {fatFileName}</p>
+                    </div>
+                    {fatBrands.map((brand) => (
+                      <div key={brand} className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                        <p className="text-xs text-muted-foreground mb-1 truncate">{brand}</p>
+                        <p className="text-lg font-black text-[#0F172A]">{brl(fatTotals[brand] ?? 0)}</p>
+                        <p className="text-[10px] text-muted-foreground mt-1">
+                          {fatRows.filter((r) => (r.brands[brand] ?? 0) > 0).length} lojas
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Search + sort */}
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div className="relative flex-1 max-w-xs">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                      <input
+                        type="text"
+                        placeholder="Buscar loja..."
+                        value={fatSearch}
+                        onChange={(e) => setFatSearch(e.target.value)}
+                        className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-border/60 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                      <span>Ordenar por:</span>
+                      {["total", ...fatBrands].map((b) => (
+                        <button
+                          key={b}
+                          onClick={() => setFatSortBrand(b)}
+                          className={`px-2.5 py-1 rounded-md font-medium transition-colors ${fatSortBrand === b ? "bg-[#0F172A] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted"}`}
+                        >
+                          {b === "total" ? "Total" : b}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Pivot table */}
+                  <div className="rounded-xl border border-border/60 bg-white shadow-sm overflow-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border/60 bg-muted/40">
+                          <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap sticky left-0 bg-muted/40 min-w-48">
+                            Loja
+                          </th>
+                          {fatBrands.map((brand) => (
+                            <th key={brand} className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">
+                              {brand}
+                            </th>
+                          ))}
+                          <th className="px-4 py-3 text-right font-black text-[#0F172A] whitespace-nowrap border-l border-border/60">
+                            TOTAL
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fatFiltered.map((row, i) => (
+                          <tr key={row.store} className={`border-b border-border/40 last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"} hover:bg-blue-50/50 transition-colors`}>
+                            <td className={`px-4 py-2.5 font-medium text-[#0F172A] sticky left-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"} hover:bg-blue-50/50`}>
+                              {row.store}
+                            </td>
+                            {fatBrands.map((brand) => (
+                              <td key={brand} className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                                {(row.brands[brand] ?? 0) > 0 ? brl(row.brands[brand]) : <span className="opacity-30">—</span>}
+                              </td>
+                            ))}
+                            <td className="px-4 py-2.5 text-right font-bold text-[#0F172A] tabular-nums border-l border-border/60">
+                              {brl(row.total)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="border-t-2 border-border/60 bg-muted/40 font-bold">
+                          <td className="px-4 py-3 font-black text-[#0F172A] sticky left-0 bg-muted/40">
+                            TOTAL ({fatFiltered.length} lojas)
+                          </td>
+                          {fatBrands.map((brand) => (
+                            <td key={brand} className="px-4 py-3 text-right text-[#0F172A] tabular-nums">
+                              {brl(fatFiltered.reduce((s, r) => s + (r.brands[brand] ?? 0), 0))}
+                            </td>
+                          ))}
+                          <td className="px-4 py-3 text-right font-black text-[#0F172A] tabular-nums border-l border-border/60">
+                            {brl(fatFiltered.reduce((s, r) => s + r.total, 0))}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
                   </div>
                 </div>
               )}
