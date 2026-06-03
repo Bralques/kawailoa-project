@@ -123,19 +123,83 @@ export default function AdminPage() {
   const [fatFileName, setFatFileName] = useState("")
   const [fatSearch, setFatSearch] = useState("")
   const [fatLoading, setFatLoading] = useState(false)
-  const [fatSortBrand, setFatSortBrand] = useState<string>("total") // "total" | brand name
+  const [fatStatus, setFatStatus] = useState("")
+  const [fatSortBrand, setFatSortBrand] = useState<string>("total")
 
-  const handleFaturamentoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; e.target.value = ""
-    if (!file) return
+  const handleFaturamentoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) { setFatStatus("Nenhum arquivo detectado."); return }
+
     setFatLoading(true)
-    try {
-      const { rows, brands, fileName } = await parseFaturamento(file)
-      setFatRows(rows); setFatBrands(brands); setFatFileName(fileName)
-      setFatSearch(""); setFatSortBrand("total")
-    } catch (err) {
-      alert(`Erro: ${err instanceof Error ? err.message : String(err)}`)
-    } finally { setFatLoading(false) }
+    setFatStatus(`Lendo ${file.name}…`)
+
+    const reader = new FileReader()
+
+    reader.onerror = () => {
+      setFatStatus("Erro ao ler o arquivo.")
+      setFatLoading(false)
+    }
+
+    reader.onload = (ev) => {
+      try {
+        setFatStatus("Processando planilha…")
+        const data = new Uint8Array(ev.target?.result as ArrayBuffer)
+        const wb = XLSX.read(data, { type: "array" })
+        const ws = wb.Sheets[wb.SheetNames[0]]
+        const raw: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws, { defval: "" })
+
+        if (!raw.length) {
+          setFatStatus("Planilha vazia ou sem dados.")
+          setFatLoading(false)
+          return
+        }
+
+        const pivot: Record<string, Record<string, number>> = {}
+        const brandSet = new Set<string>()
+
+        for (const row of raw) {
+          const store = String(row["nome_clifor"] ?? "").trim()
+          const brand = String(row["griffe"] ?? "").trim()
+          // column has leading/trailing spaces in some exports
+          const valRaw = row[" valor_liquido "] ?? row["valor_liquido"] ?? row["valor_liquido "] ?? row[" valor_liquido"] ?? 0
+          const val = parseFloat(String(valRaw)) || 0
+          if (!store || !brand) continue
+          if (!pivot[store]) pivot[store] = {}
+          pivot[store][brand] = (pivot[store][brand] ?? 0) + val
+          brandSet.add(brand)
+        }
+
+        const brands = [...brandSet].sort()
+        const rows: FatRow[] = Object.entries(pivot)
+          .map(([store, bvals]) => ({
+            store,
+            brands: bvals,
+            total: Object.values(bvals).reduce((a, b) => a + b, 0),
+          }))
+          .sort((a, b) => b.total - a.total)
+
+        if (!rows.length) {
+          const headers = Object.keys(raw[0]).join(", ")
+          setFatStatus(`Nenhuma linha válida encontrada. Colunas detectadas: ${headers}`)
+          setFatLoading(false)
+          return
+        }
+
+        setFatRows(rows)
+        setFatBrands(brands)
+        setFatFileName(file.name)
+        setFatSearch("")
+        setFatSortBrand("total")
+        setFatStatus("")
+        setFatLoading(false)
+        e.target.value = ""
+      } catch (err) {
+        setFatStatus(`Erro: ${err instanceof Error ? err.message : String(err)}`)
+        setFatLoading(false)
+      }
+    }
+
+    reader.readAsArrayBuffer(file)
   }
 
   const fatFiltered = fatRows.filter((r) =>
@@ -1487,6 +1551,14 @@ export default function AdminPage() {
                   <input type="file" accept=".xlsx,.xls,.csv" onChange={handleFaturamentoFile} disabled={fatLoading} className="hidden" />
                 </label>
               </div>
+
+              {/* Status / error message */}
+              {fatStatus && (
+                <div className={`mb-4 rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 ${fatStatus.startsWith("Erro") || fatStatus.startsWith("Nenhum") ? "bg-red-50 border-red-200 text-red-700" : "bg-blue-50 border-blue-200 text-blue-700"}`}>
+                  <span>{fatStatus}</span>
+                  <button onClick={() => setFatStatus("")} className="shrink-0 opacity-60 hover:opacity-100"><X className="h-4 w-4" /></button>
+                </div>
+              )}
 
               {!fatRows.length ? (
                 <div className="rounded-xl border-2 border-dashed border-border/60 bg-white py-20 text-center">
