@@ -140,7 +140,7 @@ export default function AdminPage() {
       setFatLoading(false)
     }
 
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       try {
         setFatStatus("Processando planilha…")
         const data = new Uint8Array(ev.target?.result as ArrayBuffer)
@@ -202,6 +202,15 @@ export default function AdminPage() {
           setFatLoading(false)
           return
         }
+
+        // Persist to Supabase Storage so data survives page refresh
+        setFatStatus("Salvando…")
+        const payload = JSON.stringify({ rows, brands, fileName: file.name })
+        const blob = new Blob([payload], { type: "application/json" })
+        await supabase.storage.from("uploads").upload("faturamento/data.json", blob, {
+          contentType: "application/json",
+          upsert: true,
+        })
 
         setFatRows(rows)
         setFatBrands(brands)
@@ -411,6 +420,20 @@ export default function AdminPage() {
       setProducts(prods)
       setMaterials(mats)
       setClients(cls)
+
+      // Load persisted faturamento data
+      const { data: fatFile } = await supabase.storage.from("uploads").download("faturamento/data.json")
+      if (fatFile) {
+        try {
+          const text = await fatFile.text()
+          const { rows, brands, fileName } = JSON.parse(text)
+          setFatRows(rows)
+          setFatBrands(brands)
+          setFatFileName(fileName)
+        } catch {
+          // corrupted file — ignore, user can re-upload
+        }
+      }
     }
     load()
   }, [])
