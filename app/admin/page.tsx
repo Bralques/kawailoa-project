@@ -157,12 +157,30 @@ export default function AdminPage() {
         const pivot: Record<string, Record<string, number>> = {}
         const brandSet = new Set<string>()
 
+        // Detect value and brand columns dynamically (handle leading/trailing spaces)
+        const keys0 = Object.keys(raw[0] ?? {})
+        const findKey = (candidates: string[]) =>
+          keys0.find((k) => candidates.includes(k.trim().toLowerCase())) ?? ""
+        const valKey  = findKey(["valor_liquido"])
+        const brandKey = findKey(["griffe", "marca"])
+
+        const parseVal = (v: unknown): number => {
+          const s = String(v ?? "").replace(/R\$\s*/g, "").trim()
+          if (!s) return 0
+          const lastDot   = s.lastIndexOf(".")
+          const lastComma = s.lastIndexOf(",")
+          // US format: 1,063.62 — period is decimal separator
+          if (lastDot > lastComma) return parseFloat(s.replace(/,/g, "")) || 0
+          // BR format: 1.063,62 — comma is decimal separator
+          if (lastComma > lastDot) return parseFloat(s.replace(/\./g, "").replace(",", ".")) || 0
+          // plain integer or simple decimal like 1063.62 / already a number
+          return parseFloat(s) || 0
+        }
+
         for (const row of raw) {
           const store = String(row["nome_clifor"] ?? "").trim()
-          const brand = String(row["griffe"] ?? "").trim()
-          // column has leading/trailing spaces in some exports
-          const valRaw = row[" valor_liquido "] ?? row["valor_liquido"] ?? row["valor_liquido "] ?? row[" valor_liquido"] ?? 0
-          const val = parseFloat(String(valRaw)) || 0
+          const brand = String(brandKey ? row[brandKey] ?? "" : "").trim().toUpperCase()
+          const val = parseVal(valKey ? row[valKey] : 0)
           if (!store || !brand) continue
           if (!pivot[store]) pivot[store] = {}
           pivot[store][brand] = (pivot[store][brand] ?? 0) + val
