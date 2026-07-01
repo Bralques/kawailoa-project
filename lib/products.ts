@@ -20,7 +20,7 @@ export interface Product {
   createdAt: string
 }
 
-export const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok"] as const
+export const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok", "Allabard"] as const
 export const CATEGORIES = [
   "Camisetas",
   "Bermudas",

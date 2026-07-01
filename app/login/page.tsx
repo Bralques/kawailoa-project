@@ -11,7 +11,7 @@ import { maskCnpj } from "@/lib/clients"
 import Link from "next/link"
 import { Eye, EyeOff, ArrowLeft, Lock, Building2, ChevronRight } from "lucide-react"
 
-const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok"]
+const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok", "Allabard"]
 
 type LoginMode = "client" | "admin"
 

@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast"
 import { Toaster } from "@/components/ui/toaster"
 import { Handshake } from "lucide-react"
 
-const brands = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok"]
+const brands = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok", "Allabard"]
 
 export function ResellerFormSection() {
   const { toast } = useToast()
