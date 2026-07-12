@@ -12,7 +12,7 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
   const pathname = usePathname()
-  const isHome = pathname === "/"
+  const isHome = pathname === "/representacao"
   const onHero = isHome && !isScrolled
 
   useEffect(() => {
@@ -52,19 +52,19 @@ export function Header() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-6">
-          <Link href="/" className={`${linkBase} ${linkColor}`}>
+          <Link href="/representacao" className={`${linkBase} ${linkColor}`}>
             Home
           </Link>
           <Link
-            href="/#seja-revendedor"
+            href="/representacao#seja-revendedor"
             className={`${linkBase} ${linkColor}`}
           >
             Seja Revendedor
           </Link>
-          <Link href="/#sobre" className={`${linkBase} ${linkColor}`}>
+          <Link href="/representacao#sobre" className={`${linkBase} ${linkColor}`}>
             Sobre
           </Link>
-          <Link href="/#contato" className={`${linkBase} ${linkColor}`}>
+          <Link href="/representacao#contato" className={`${linkBase} ${linkColor}`}>
             Contato
           </Link>
           <Link
@@ -96,28 +96,28 @@ export function Header() {
         <div className="md:hidden border-t border-border/60 bg-white/95 backdrop-blur-md">
           <nav className="px-4 md:px-6 flex flex-col gap-4 py-4">
             <Link
-              href="/"
+              href="/representacao"
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
               onClick={() => setMobileMenuOpen(false)}
             >
               Home
             </Link>
             <Link
-              href="/#seja-revendedor"
+              href="/representacao#seja-revendedor"
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
               onClick={() => setMobileMenuOpen(false)}
             >
               Seja Revendedor
             </Link>
             <Link
-              href="/#sobre"
+              href="/representacao#sobre"
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
               onClick={() => setMobileMenuOpen(false)}
             >
               Sobre
             </Link>
             <Link
-              href="/#contato"
+              href="/representacao#contato"
               className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
               onClick={() => setMobileMenuOpen(false)}
             >

@@ -42,7 +42,7 @@ export function Footer() {
             <h4 className="text-lg font-semibold mb-6 text-white">Links Rápidos</h4>
             <ul className="space-y-3 text-sm">
               <li>
-                <Link href="/" className="text-gray-400 hover:text-amber-400 transition-colors">
+                <Link href="/representacao" className="text-gray-400 hover:text-amber-400 transition-colors">
                   Home
                 </Link>
               </li>

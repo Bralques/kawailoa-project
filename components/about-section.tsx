@@ -12,17 +12,13 @@ export function AboutSection() {
             </h2>
             <div className="space-y-4 text-muted-foreground leading-relaxed text-lg">
               <p>
-                Somos uma empresa de representação comercial especializada em marcas de surf e streetwear que
-                representam estilo de vida, autenticidade e paixão pelo oceano.
+                Com experiência de 30 anos de mercado, a Kawailoa é uma empresa familiar que preza pelo bom
+                atendimento, transparência e compromisso de fazer a ponte entre fábrica e cliente para uma parceria
+                de sucesso para todos os lados. Durante estes anos nos especializamos em levar para o mercado do
+                interior de São Paulo as melhores marcas esportivas e casuais, em mercados como surfwear,
+                streetwear, moda casual, water esportes, entre outros.
               </p>
-              <p>
-                Com anos de experiência no mercado, conectamos as marcas mais icônicas do segmento com varejistas e
-                distribuidores em todo o Brasil.
-              </p>
-              <p>
-                Nossa missão é levar o melhor do surf e streetwear para cada canto do país, mantendo a essência e
-                autenticidade de cada marca que representamos.
-              </p>
+              <p className="font-semibold text-foreground">Seja você também nosso parceiro.</p>
             </div>
           </div>
 
