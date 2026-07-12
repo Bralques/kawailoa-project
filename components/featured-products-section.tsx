@@ -49,7 +49,7 @@ export function FeaturedProductsSection() {
             asChild
             className="bg-linear-to-r from-[#F59E0B] to-[#D97706] text-white rounded-full h-12 px-8 text-base font-semibold"
           >
-            <Link href="/pronta-entrega">
+            <Link href="/pronta-entrega/produtos">
               Ver Todos os Produtos
               <ArrowRight className="h-4 w-4 ml-2" />
             </Link>

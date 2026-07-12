@@ -8,7 +8,7 @@ import { BookOpen, Megaphone, Package, ClipboardList, Menu, X } from "lucide-rea
 const TABS = [
   { label: "Catálogos",      href: "/catalogs",       icon: BookOpen },
   { label: "Marketing",      href: "/marketing",      icon: Megaphone },
-  { label: "Pronta Entrega", href: "/pronta-entrega", icon: Package },
+  { label: "Pronta Entrega", href: "/pronta-entrega/produtos", icon: Package },
   { label: "Pedidos",        href: "/pedidos",        icon: ClipboardList },
 ]
 

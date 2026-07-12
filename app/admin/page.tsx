@@ -744,7 +744,7 @@ export default function AdminPage() {
               <div className="hidden sm:flex items-center gap-2">
                 <Button variant="ghost" size="sm" asChild><Link href="/catalogs">Catálogos</Link></Button>
                 <Button variant="ghost" size="sm" asChild><Link href="/marketing">Marketing</Link></Button>
-                <Button variant="ghost" size="sm" asChild><Link href="/pronta-entrega">Loja</Link></Button>
+                <Button variant="ghost" size="sm" asChild><Link href="/pronta-entrega/produtos">Loja</Link></Button>
                 <Button variant="outline" size="sm" asChild><Link href="/">← Site</Link></Button>
               </div>
               <Button variant="ghost" size="sm" onClick={handleLogout}>
@@ -767,7 +767,7 @@ export default function AdminPage() {
               {[
                 { label: "Ver Catálogos", href: "/catalogs" },
                 { label: "Ver Marketing", href: "/marketing" },
-                { label: "Ver Loja",      href: "/pronta-entrega" },
+                { label: "Ver Loja",      href: "/pronta-entrega/produtos" },
                 { label: "← Voltar ao Site", href: "/" },
               ].map(({ label, href }) => (
                 <Link

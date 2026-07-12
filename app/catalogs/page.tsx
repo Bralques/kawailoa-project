@@ -224,7 +224,7 @@ export default function CatalogsPage() {
               </div>
             </div>
             <Button asChild size="sm" className="shrink-0 w-full sm:w-auto">
-              <Link href="/pronta-entrega">
+              <Link href="/pronta-entrega/produtos">
                 Acessar loja
                 <ExternalLink className="ml-2 h-3.5 w-3.5" />
               </Link>

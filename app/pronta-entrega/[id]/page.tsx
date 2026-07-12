@@ -67,7 +67,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
           <div className="text-center">
             <h1 className="text-2xl font-bold text-muted-foreground mb-2">Produto nao encontrado</h1>
             <Button variant="outline" asChild>
-              <Link href="/pronta-entrega"><ChevronLeft className="h-4 w-4 mr-1" /> Voltar</Link>
+              <Link href="/pronta-entrega/produtos"><ChevronLeft className="h-4 w-4 mr-1" /> Voltar</Link>
             </Button>
           </div>
         </main>
@@ -106,7 +106,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <div className="max-w-7xl mx-auto px-6 space-y-16">
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Link href="/pronta-entrega" className="hover:text-foreground transition-colors">
+            <Link href="/pronta-entrega/produtos" className="hover:text-foreground transition-colors">
               Pronta Entrega
             </Link>
             <span>/</span>
@@ -341,7 +341,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   size="sm"
                   className="hidden sm:inline-flex rounded-full"
                 >
-                  <Link href="/pronta-entrega">Ver todos na Kawailoa Store</Link>
+                  <Link href="/pronta-entrega/produtos">Ver todos na Kawailoa Store</Link>
                 </Button>
               </div>
 

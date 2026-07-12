@@ -12,8 +12,8 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
   const pathname = usePathname()
-  const isHome = pathname === "/representacao"
-  const onHero = isHome && !isScrolled
+  const hasDarkHero = pathname === "/representacao" || pathname === "/pronta-entrega"
+  const onHero = hasDarkHero && !isScrolled
 
   useEffect(() => {
     const handleScroll = () => {
