@@ -15,31 +15,27 @@ export function StoreCategories() {
   return (
     <section id="categorias" className="py-16 md:py-24 bg-white">
       <div className="container mx-auto px-4 md:px-6">
-        <div className="text-center mb-10 md:mb-14">
-          <p className="text-xs uppercase tracking-[0.25em] text-amber-500 font-semibold mb-3">
-            Compre por Categoria
-          </p>
-          <h2 className="text-3xl md:text-4xl font-bold text-[#0F172A]">Encontre o que voce procura</h2>
+        <div className="flex items-end justify-between mb-10 md:mb-14">
+          <h2 className="text-2xl md:text-3xl font-bold text-[#0F172A]">Categorias Populares</h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-8 md:gap-x-6 md:gap-y-10">
           {CATEGORY_TILES.map((item) => (
             <Link
               key={item.name}
               href={`/pronta-entrega/produtos?categoria=${encodeURIComponent(item.name)}`}
-              className="group relative overflow-hidden rounded-2xl aspect-square cursor-pointer shadow-sm hover:shadow-xl transition-shadow duration-300"
+              className="group block"
             >
-              <img
-                src={item.image}
-                alt={item.name}
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-4">
-                <span className="text-white font-bold text-base md:text-lg leading-tight drop-shadow">
-                  {item.name}
-                </span>
+              <div className="relative overflow-hidden rounded-xl aspect-3/4 shadow-sm group-hover:shadow-lg transition-shadow duration-300">
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                />
               </div>
+              <span className="mt-3 block text-center text-xs md:text-sm font-bold uppercase tracking-wide text-[#0F172A] group-hover:text-amber-600 transition-colors">
+                {item.name}
+              </span>
             </Link>
           ))}
         </div>
