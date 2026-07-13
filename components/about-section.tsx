@@ -25,7 +25,7 @@ export function AboutSection() {
           <div className="relative">
             <div className="aspect-[4/3] rounded-2xl overflow-hidden shadow-2xl">
               <img
-                src="/images/design-mode/Overlay%2BShadow.png"
+                src="/WhatsApp%20Image%202026-07-12%20at%2020.50.53.jpeg"
                 alt="Loja Kawailoa"
                 className="w-full h-full object-cover"
               />
