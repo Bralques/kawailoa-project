@@ -13,7 +13,7 @@ export default function ChoosePage() {
           className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
           style={{
             backgroundImage:
-              "url('https://images.unsplash.com/photo-1520006403909-838d6b92c22e?q=80&w=2070')",
+              "url('https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?q=80&w=2070')",
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/50 transition-colors duration-500 group-hover:from-black/90" />
@@ -41,7 +41,7 @@ export default function ChoosePage() {
           className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
           style={{
             backgroundImage:
-              "url('https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?q=80&w=2070')",
+              "url('https://images.unsplash.com/photo-1502680390469-be75c86b636f?q=80&w=2070')",
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/50 transition-colors duration-500 group-hover:from-black/90" />
