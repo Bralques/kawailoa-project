@@ -63,28 +63,46 @@ export function ResellerFormSection() {
       return
     }
 
-    // Simulate form submission
-    // In production, this would send data to your backend
-    await new Promise((resolve) => setTimeout(resolve, 1500))
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "revendedor",
+          name: formData.storeName,
+          data: {
+            cnpj: formData.cnpj,
+            city: formData.city,
+            currentBrands: formData.currentBrands,
+            instagram: formData.instagram,
+            interestedBrands: formData.interestedBrands,
+          },
+        }),
+      })
+      if (!res.ok) throw new Error("Falha ao enviar")
 
-    console.log("Form submitted:", formData)
+      toast({
+        title: "Cadastro enviado com sucesso!",
+        description: "Entraremos em contato em breve.",
+      })
 
-    toast({
-      title: "Cadastro enviado com sucesso!",
-      description: "Entraremos em contato em breve.",
-    })
-
-    // Reset form
-    setFormData({
-      storeName: "",
-      cnpj: "",
-      city: "",
-      currentBrands: "",
-      instagram: "",
-      interestedBrands: [],
-    })
-
-    setIsSubmitting(false)
+      setFormData({
+        storeName: "",
+        cnpj: "",
+        city: "",
+        currentBrands: "",
+        instagram: "",
+        interestedBrands: [],
+      })
+    } catch {
+      toast({
+        title: "Erro ao enviar",
+        description: "Tente novamente ou fale pelo WhatsApp.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (

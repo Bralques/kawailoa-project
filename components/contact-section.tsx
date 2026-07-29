@@ -23,15 +23,33 @@ export function ContactSection() {
     e.preventDefault()
     setIsSubmitting(true)
 
-    await new Promise((resolve) => setTimeout(resolve, 1500))
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "contato",
+          name: formData.name,
+          email: formData.email,
+          message: formData.message,
+        }),
+      })
+      if (!res.ok) throw new Error("Falha ao enviar")
 
-    toast({
-      title: "Mensagem enviada!",
-      description: "Entraremos em contato em breve.",
-    })
-
-    setFormData({ email: "", name: "", message: "" })
-    setIsSubmitting(false)
+      toast({
+        title: "Mensagem enviada!",
+        description: "Entraremos em contato em breve.",
+      })
+      setFormData({ email: "", name: "", message: "" })
+    } catch {
+      toast({
+        title: "Erro ao enviar",
+        description: "Tente novamente ou fale pelo WhatsApp.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (

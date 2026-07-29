@@ -17,6 +17,7 @@ import {
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
   ClipboardList, Download, Calendar, ChevronLeft, Menu, BarChart2, ArrowUpDown,
+  Inbox,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -38,6 +39,9 @@ import {
 import {
   getCatalogs, addCatalog, updateCatalog, deleteCatalog, type CatalogItem,
 } from "@/lib/catalogs"
+import {
+  getLeads, updateLeadStatus, deleteLead, type Lead, type LeadStatus,
+} from "@/lib/leads"
 import { supabase } from "@/lib/supabase"
 import { getOrdersByClient, addOrder, deleteOrder, type Order } from "@/lib/orders"
 import type { LucideIcon } from "lucide-react"
@@ -60,10 +64,17 @@ const ADMIN_TABS = [
   { value: "products",    label: "Produtos",     icon: Package },
   { value: "catalogs",    label: "Catálogos",    icon: FileText },
   { value: "marketing",   label: "Marketing",    icon: Megaphone },
+  { value: "leads",       label: "Leads",        icon: Inbox },
   { value: "clientes",    label: "Clientes",     icon: Users },
   { value: "pedidos",     label: "Pedidos",      icon: ClipboardList },
   { value: "faturamento", label: "Faturamento",  icon: BarChart2 },
 ]
+
+const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
+  novo: "Novo",
+  em_andamento: "Em andamento",
+  concluido: "Concluído",
+}
 
 // ─── Faturamento types ────────────────────────────────────────────────────────
 interface FatRow { store: string; brands: Record<string, number>; total: number }
@@ -288,6 +299,10 @@ export default function AdminPage() {
   const [mLink, setMLink] = useState("")
   const [mCollection, setMCollection] = useState("")
 
+  // ── Leads state ────────────────────────────────────────────────────────────
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [leadTypeFilter, setLeadTypeFilter] = useState<"all" | "contato" | "revendedor">("all")
+
   // ── Clients state ──────────────────────────────────────────────────────────
   const [clients, setClients] = useState<Client[]>([])
   const [clientSearch, setClientSearch] = useState("")
@@ -410,16 +425,18 @@ export default function AdminPage() {
   // ── Init ───────────────────────────────────────────────────────────────────
   useEffect(() => {
     async function load() {
-      const [cats, prods, mats, cls] = await Promise.all([
+      const [cats, prods, mats, cls, lds] = await Promise.all([
         getCatalogs(),
         getProducts(),
         getMarketingMaterials(),
         getClients(),
+        getLeads(),
       ])
       setCatalogs(cats)
       setProducts(prods)
       setMaterials(mats)
       setClients(cls)
+      setLeads(lds)
 
       // Load persisted faturamento data
       const { data: fatFile } = await supabase.storage.from("uploads").download("faturamento/data.json")
@@ -607,6 +624,18 @@ export default function AdminPage() {
   }
 
   const materialsByBrand = BRANDS.map((brand) => ({ brand, items: materials.filter((m) => m.brand === brand) }))
+
+  // ── Leads handlers ─────────────────────────────────────────────────────────
+  const handleLeadStatusChange = async (id: string, status: LeadStatus) => {
+    await updateLeadStatus(id, status)
+    setLeads(await getLeads())
+  }
+
+  const handleDeleteLead = async (id: string) => {
+    if (confirm("Remover este lead?")) { await deleteLead(id); setLeads(await getLeads()) }
+  }
+
+  const filteredLeads = leads.filter((l) => leadTypeFilter === "all" || l.type === leadTypeFilter)
 
   // ── Client handlers ────────────────────────────────────────────────────────
   const resetClientForm = () => {
@@ -1191,6 +1220,89 @@ export default function AdminPage() {
                   </CardContent>
                 </Card>
               </div>
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                LEADS TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="leads">
+              <div className="mb-6 flex items-center justify-between flex-wrap gap-3">
+                <div>
+                  <h2 className="text-xl font-bold text-[#0F172A]">Leads</h2>
+                  <p className="text-sm text-muted-foreground">Envios do formulário de contato e de "seja revendedor" do site</p>
+                </div>
+                <Select value={leadTypeFilter} onValueChange={(v) => setLeadTypeFilter(v as typeof leadTypeFilter)}>
+                  <SelectTrigger className="h-9 w-44 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os tipos</SelectItem>
+                    <SelectItem value="contato">Contato</SelectItem>
+                    <SelectItem value="revendedor">Revendedor</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Card className="border-border/60 shadow-sm">
+                <CardHeader className="pb-3 pt-5 px-5">
+                  <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                    <Inbox className="h-4 w-4" />Leads ({filteredLeads.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-5 pb-5 space-y-3">
+                  {filteredLeads.map((lead) => (
+                    <div key={lead.id} className="p-4 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors">
+                      <div className="flex items-start justify-between gap-3 flex-wrap">
+                        <div className="min-w-0">
+                          <span className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full ${
+                            lead.type === "revendedor" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
+                          }`}>
+                            {lead.type === "revendedor" ? "Revendedor" : "Contato"}
+                          </span>
+                          <h3 className="font-semibold text-sm text-[#0F172A] mt-1.5">{lead.name}</h3>
+                          <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                            {new Date(lead.createdAt).toLocaleString("pt-BR")}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Select value={lead.status} onValueChange={(v) => handleLeadStatusChange(lead.id, v as LeadStatus)}>
+                            <SelectTrigger className="h-8 text-xs w-36"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {(Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).map((s) => (
+                                <SelectItem key={s} value={s}>{LEAD_STATUS_LABEL[s]}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteLead(lead.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="text-xs text-muted-foreground mt-3 space-y-1">
+                        {lead.email && <p><span className="font-medium text-foreground/70">Email:</span> {lead.email}</p>}
+                        {lead.phone && <p><span className="font-medium text-foreground/70">Telefone:</span> {lead.phone}</p>}
+                        {lead.message && <p><span className="font-medium text-foreground/70">Mensagem:</span> {lead.message}</p>}
+                        {lead.type === "revendedor" && (
+                          <>
+                            {!!lead.data.cnpj && <p><span className="font-medium text-foreground/70">CNPJ:</span> {String(lead.data.cnpj)}</p>}
+                            {!!lead.data.city && <p><span className="font-medium text-foreground/70">Cidade:</span> {String(lead.data.city)}</p>}
+                            {!!lead.data.currentBrands && <p><span className="font-medium text-foreground/70">Marcas atuais:</span> {String(lead.data.currentBrands)}</p>}
+                            {!!lead.data.instagram && <p><span className="font-medium text-foreground/70">Instagram:</span> {String(lead.data.instagram)}</p>}
+                            {Array.isArray(lead.data.interestedBrands) && lead.data.interestedBrands.length > 0 && (
+                              <p><span className="font-medium text-foreground/70">Marcas de interesse:</span> {(lead.data.interestedBrands as string[]).join(", ")}</p>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {filteredLeads.length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Inbox className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                      <p className="text-sm">Nenhum lead recebido ainda</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </TabsContent>
 
             {/* ═══════════════════════════════════════════════════════════════
