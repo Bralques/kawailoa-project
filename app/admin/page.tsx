@@ -22,6 +22,8 @@ import {
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
 } from "recharts"
+import { jsPDF } from "jspdf"
+import autoTable from "jspdf-autotable"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
@@ -294,6 +296,124 @@ export default function AdminPage() {
   })
 
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`
+
+  const [giroExporting, setGiroExporting] = useState(false)
+
+  const handleExportGiroPdf = async () => {
+    setGiroExporting(true)
+    try {
+      const logoDataUrl = await fetch("/logo-dark.png")
+        .then((r) => r.blob())
+        .then(
+          (blob) =>
+            new Promise<string>((resolve, reject) => {
+              const reader = new FileReader()
+              reader.onload = () => resolve(reader.result as string)
+              reader.onerror = reject
+              reader.readAsDataURL(blob)
+            })
+        )
+
+      const doc = new jsPDF({ unit: "pt", format: "a4" })
+      const pageWidth = doc.internal.pageSize.getWidth()
+      const margin = 40
+      const NAVY: [number, number, number] = [15, 23, 42]
+      const AMBER: [number, number, number] = [245, 158, 11]
+      const generatedAt = new Date().toLocaleString("pt-BR")
+
+      const drawHeaderFooter = (sectionTitle: string, subtitle?: string) => (data: { pageNumber: number }) => {
+        doc.addImage(logoDataUrl, "PNG", margin, 24, 95, 34)
+        doc.setFontSize(9)
+        doc.setTextColor(100, 116, 139)
+        doc.text(giroFileName || "Balanço Ophicina", pageWidth - margin, 34, { align: "right" })
+        doc.text(generatedAt, pageWidth - margin, 46, { align: "right" })
+
+        doc.setDrawColor(...AMBER)
+        doc.setLineWidth(2)
+        doc.line(margin, 72, pageWidth - margin, 72)
+
+        doc.setFontSize(14)
+        doc.setTextColor(...NAVY)
+        doc.setFont("helvetica", "bold")
+        doc.text(sectionTitle, margin, 94)
+        doc.setFont("helvetica", "normal")
+
+        if (subtitle && data.pageNumber === 1) {
+          doc.setFontSize(9)
+          doc.setTextColor(71, 85, 105)
+          doc.text(subtitle, margin, 110)
+        }
+
+        doc.setFontSize(8)
+        doc.setTextColor(148, 163, 184)
+        doc.text(`Kawailoa · Página ${data.pageNumber}`, margin, doc.internal.pageSize.getHeight() - 20)
+      }
+
+      const resumoSubtitle = `Giro Geral: ${pct(giroGeral)}   ·   Vendas: ${giroTotalVendas.toLocaleString("pt-BR")}   ·   Entradas: ${giroTotalEntradas.toLocaleString("pt-BR")}   ·   Estoque: ${giroTotalEstoque.toLocaleString("pt-BR")}`
+
+      // ── Page 1: Resumo + Giro por Rede ──────────────────────────────────
+      autoTable(doc, {
+        startY: 128,
+        margin: { top: 110 },
+        head: [["Rede", "Vendas", "Entradas", "Giro"]],
+        body: giroPorRede.map((g) => [g.label, g.vendas.toLocaleString("pt-BR"), g.entradas.toLocaleString("pt-BR"), pct(g.giro)]),
+        headStyles: { fillColor: NAVY, textColor: 255, fontSize: 9 },
+        styles: { fontSize: 9 },
+        didDrawPage: drawHeaderFooter("Resumo Geral · Giro por Rede", resumoSubtitle),
+      })
+
+      // ── Giro por Loja ────────────────────────────────────────────────────
+      doc.addPage()
+      autoTable(doc, {
+        startY: 110,
+        margin: { top: 110 },
+        head: [["Loja", "Vendas", "Entradas", "Giro"]],
+        body: giroPorLoja.map((g) => [g.label, g.vendas.toLocaleString("pt-BR"), g.entradas.toLocaleString("pt-BR"), pct(g.giro)]),
+        headStyles: { fillColor: NAVY, textColor: 255, fontSize: 9 },
+        styles: { fontSize: 9 },
+        didDrawPage: drawHeaderFooter("Giro por Loja"),
+      })
+
+      // ── Performance por Produto (Rede) ──────────────────────────────────
+      doc.addPage()
+      autoTable(doc, {
+        startY: 110,
+        margin: { top: 110 },
+        head: [["Referência", "Descrição", "Vendas", "Entradas", "Estoque", "Giro"]],
+        body: groupGiroByReferencia(giroRows).map((r) => [
+          r.referencia,
+          r.descricao,
+          r.vendas.toLocaleString("pt-BR"),
+          r.entradas.toLocaleString("pt-BR"),
+          r.estoque.toLocaleString("pt-BR"),
+          pct(r.giro),
+        ]),
+        headStyles: { fillColor: NAVY, textColor: 255, fontSize: 8 },
+        styles: { fontSize: 8 },
+        didDrawPage: drawHeaderFooter("Performance por Produto (Rede)"),
+      })
+
+      // ── Estoque por Produto ──────────────────────────────────────────────
+      doc.addPage()
+      autoTable(doc, {
+        startY: 110,
+        margin: { top: 110 },
+        head: [["Referência", "Descrição", "Loja", "Estoque"]],
+        body: [...giroRows]
+          .sort((a, b) => b.estoque - a.estoque)
+          .map((r) => [r.referencia, r.descricao, r.loja, r.estoque.toLocaleString("pt-BR")]),
+        headStyles: { fillColor: NAVY, textColor: 255, fontSize: 8 },
+        styles: { fontSize: 8 },
+        didDrawPage: drawHeaderFooter("Estoque por Produto"),
+      })
+
+      doc.save(`balanco-ophicina-${new Date().toISOString().slice(0, 10)}.pdf`)
+    } catch (err) {
+      alert(`Erro ao gerar PDF: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      setGiroExporting(false)
+    }
+  }
 
   const handleFaturamentoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -2004,13 +2124,26 @@ export default function AdminPage() {
                     Faça upload do Excel de giro (aba "geral") para ver o resumo por rede, loja e produto.
                   </p>
                 </div>
-                <label className="cursor-pointer shrink-0">
-                  <div className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg border text-sm font-medium transition-colors ${giroLoading ? "opacity-50 cursor-not-allowed border-border bg-muted text-muted-foreground" : "border-[#0F172A] bg-[#0F172A] text-white hover:bg-[#1E293B]"}`}>
-                    <Upload className="h-4 w-4" />
-                    {giroLoading ? "Processando..." : giroFileName ? "Trocar arquivo" : "Carregar Excel"}
-                  </div>
-                  <input type="file" accept=".xlsx,.xls,.csv" onChange={handleGiroFile} disabled={giroLoading} className="hidden" />
-                </label>
+                <div className="flex items-center gap-2 shrink-0">
+                  {giroRows.length > 0 && (
+                    <Button
+                      variant="outline"
+                      className="h-9 gap-2"
+                      onClick={handleExportGiroPdf}
+                      disabled={giroExporting}
+                    >
+                      <Download className="h-4 w-4" />
+                      {giroExporting ? "Gerando PDF..." : "Exportar PDF"}
+                    </Button>
+                  )}
+                  <label className="cursor-pointer shrink-0">
+                    <div className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg border text-sm font-medium transition-colors ${giroLoading ? "opacity-50 cursor-not-allowed border-border bg-muted text-muted-foreground" : "border-[#0F172A] bg-[#0F172A] text-white hover:bg-[#1E293B]"}`}>
+                      <Upload className="h-4 w-4" />
+                      {giroLoading ? "Processando..." : giroFileName ? "Trocar arquivo" : "Carregar Excel"}
+                    </div>
+                    <input type="file" accept=".xlsx,.xls,.csv" onChange={handleGiroFile} disabled={giroLoading} className="hidden" />
+                  </label>
+                </div>
               </div>
 
               {giroStatus && (
