@@ -113,6 +113,29 @@ function groupGiro(rows: GiroRow[], keyFn: (r: GiroRow) => string): GiroGroupSta
     .sort((a, b) => b.giro - a.giro)
 }
 
+interface GiroProdutoTotalStat {
+  referencia: string
+  descricao: string
+  vendas: number
+  entradas: number
+  estoque: number
+  giro: number
+}
+
+function groupGiroByReferencia(rows: GiroRow[]): GiroProdutoTotalStat[] {
+  const map = new Map<string, { descricao: string; vendas: number; entradas: number; estoque: number }>()
+  for (const r of rows) {
+    const cur = map.get(r.referencia) ?? { descricao: r.descricao, vendas: 0, entradas: 0, estoque: 0 }
+    cur.vendas += r.vendas
+    cur.entradas += r.entradas
+    cur.estoque += r.estoque
+    map.set(r.referencia, cur)
+  }
+  return [...map.entries()]
+    .map(([referencia, v]) => ({ referencia, ...v, giro: giroRatio(v.vendas, v.entradas) }))
+    .sort((a, b) => b.giro - a.giro)
+}
+
 // ─── Faturamento types ────────────────────────────────────────────────────────
 interface FatRow { store: string; brands: Record<string, number>; total: number }
 
@@ -179,7 +202,7 @@ export default function AdminPage() {
   const [giroFileName, setGiroFileName] = useState("")
   const [giroLoading, setGiroLoading] = useState(false)
   const [giroStatus, setGiroStatus] = useState("")
-  const [giroView, setGiroView] = useState<"rede" | "loja" | "produto" | "estoque">("rede")
+  const [giroView, setGiroView] = useState<"rede" | "loja" | "produto" | "produtoTotal" | "estoque">("rede")
   const [giroSearch, setGiroSearch] = useState("")
 
   const handleGiroFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -263,6 +286,12 @@ export default function AdminPage() {
     })
     .map((r) => ({ ...r, giro: giroRatio(r.vendas, r.entradas) }))
     .sort((a, b) => (giroView === "estoque" ? b.estoque - a.estoque : b.giro - a.giro))
+
+  const giroProdutoTotalRows = groupGiroByReferencia(giroRows).filter((r) => {
+    if (!giroSearch) return true
+    const q = giroSearch.toLowerCase()
+    return r.referencia.toLowerCase().includes(q) || r.descricao.toLowerCase().includes(q)
+  })
 
   const pct = (v: number) => `${(v * 100).toFixed(0)}%`
 
@@ -2026,6 +2055,7 @@ export default function AdminPage() {
                       { value: "rede", label: "Giro por Rede" },
                       { value: "loja", label: "Giro por Loja" },
                       { value: "produto", label: "Giro por Produto" },
+                      { value: "produtoTotal", label: "Performance por Produto (Rede)" },
                       { value: "estoque", label: "Estoque por Produto" },
                     ] as const).map((v) => (
                       <button
@@ -2085,50 +2115,82 @@ export default function AdminPage() {
                     )
                   })()}
 
-                  {(giroView === "produto" || giroView === "estoque") && (
+                  {(giroView === "produto" || giroView === "estoque" || giroView === "produtoTotal") && (
                     <div className="space-y-4">
                       <div className="relative max-w-xs">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
                         <input
                           type="text"
-                          placeholder="Buscar referência, descrição ou loja..."
+                          placeholder={giroView === "produtoTotal" ? "Buscar referência ou descrição..." : "Buscar referência, descrição ou loja..."}
                           value={giroSearch}
                           onChange={(e) => setGiroSearch(e.target.value)}
                           className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-border/60 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
                         />
                       </div>
 
-                      <div className="rounded-xl border border-border/60 bg-white shadow-sm overflow-auto max-h-[600px]">
-                        <table className="w-full text-sm">
-                          <thead className="sticky top-0 z-10">
-                            <tr className="border-b border-border/60 bg-muted/90 backdrop-blur">
-                              <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Referência</th>
-                              <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Descrição</th>
-                              <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Loja</th>
-                              <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Vendas</th>
-                              <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Entradas</th>
-                              <th className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${giroView === "estoque" ? "font-black text-[#0F172A] border-l border-border/60" : "text-[#0F172A]"}`}>Estoque</th>
-                              <th className={`px-4 py-3 text-right whitespace-nowrap ${giroView === "produto" ? "font-black text-[#0F172A] border-l border-border/60" : "font-semibold text-[#0F172A]"}`}>Giro</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {giroProdutoRows.map((r, i) => (
-                              <tr key={`${r.referencia}-${r.loja}`} className={`border-b border-border/40 last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"} hover:bg-blue-50/50 transition-colors`}>
-                                <td className="px-4 py-2.5 font-medium text-[#0F172A] whitespace-nowrap">{r.referencia}</td>
-                                <td className="px-4 py-2.5 text-muted-foreground max-w-56 truncate">{r.descricao}</td>
-                                <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{r.loja}</td>
-                                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.vendas}</td>
-                                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.entradas}</td>
-                                <td className={`px-4 py-2.5 text-right tabular-nums ${giroView === "estoque" ? "font-bold text-[#0F172A] border-l border-border/60" : "text-muted-foreground"}`}>{r.estoque}</td>
-                                <td className={`px-4 py-2.5 text-right tabular-nums ${giroView === "produto" ? "font-bold text-[#0F172A] border-l border-border/60" : "text-muted-foreground"}`}>{pct(r.giro)}</td>
+                      {giroView === "produtoTotal" ? (
+                        <div className="rounded-xl border border-border/60 bg-white shadow-sm overflow-auto max-h-[600px]">
+                          <table className="w-full text-sm">
+                            <thead className="sticky top-0 z-10">
+                              <tr className="border-b border-border/60 bg-muted/90 backdrop-blur">
+                                <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Referência</th>
+                                <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Descrição</th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Vendas (Rede)</th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Entradas (Rede)</th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Estoque (Rede)</th>
+                                <th className="px-4 py-3 text-right font-black text-[#0F172A] whitespace-nowrap border-l border-border/60">Giro</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        {giroProdutoRows.length === 0 && (
-                          <div className="text-center py-10 text-muted-foreground text-sm">Nenhum resultado para essa busca</div>
-                        )}
-                      </div>
+                            </thead>
+                            <tbody>
+                              {giroProdutoTotalRows.map((r, i) => (
+                                <tr key={r.referencia} className={`border-b border-border/40 last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"} hover:bg-blue-50/50 transition-colors`}>
+                                  <td className="px-4 py-2.5 font-medium text-[#0F172A] whitespace-nowrap">{r.referencia}</td>
+                                  <td className="px-4 py-2.5 text-muted-foreground max-w-64 truncate">{r.descricao}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.vendas.toLocaleString("pt-BR")}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.entradas.toLocaleString("pt-BR")}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.estoque.toLocaleString("pt-BR")}</td>
+                                  <td className="px-4 py-2.5 text-right font-bold text-[#0F172A] tabular-nums border-l border-border/60">{pct(r.giro)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {giroProdutoTotalRows.length === 0 && (
+                            <div className="text-center py-10 text-muted-foreground text-sm">Nenhum resultado para essa busca</div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-border/60 bg-white shadow-sm overflow-auto max-h-[600px]">
+                          <table className="w-full text-sm">
+                            <thead className="sticky top-0 z-10">
+                              <tr className="border-b border-border/60 bg-muted/90 backdrop-blur">
+                                <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Referência</th>
+                                <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Descrição</th>
+                                <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Loja</th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Vendas</th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Entradas</th>
+                                <th className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${giroView === "estoque" ? "font-black text-[#0F172A] border-l border-border/60" : "text-[#0F172A]"}`}>Estoque</th>
+                                <th className={`px-4 py-3 text-right whitespace-nowrap ${giroView === "produto" ? "font-black text-[#0F172A] border-l border-border/60" : "font-semibold text-[#0F172A]"}`}>Giro</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {giroProdutoRows.map((r, i) => (
+                                <tr key={`${r.referencia}-${r.loja}`} className={`border-b border-border/40 last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"} hover:bg-blue-50/50 transition-colors`}>
+                                  <td className="px-4 py-2.5 font-medium text-[#0F172A] whitespace-nowrap">{r.referencia}</td>
+                                  <td className="px-4 py-2.5 text-muted-foreground max-w-56 truncate">{r.descricao}</td>
+                                  <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{r.loja}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.vendas}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.entradas}</td>
+                                  <td className={`px-4 py-2.5 text-right tabular-nums ${giroView === "estoque" ? "font-bold text-[#0F172A] border-l border-border/60" : "text-muted-foreground"}`}>{r.estoque}</td>
+                                  <td className={`px-4 py-2.5 text-right tabular-nums ${giroView === "produto" ? "font-bold text-[#0F172A] border-l border-border/60" : "text-muted-foreground"}`}>{pct(r.giro)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          {giroProdutoRows.length === 0 && (
+                            <div className="text-center py-10 text-muted-foreground text-sm">Nenhum resultado para essa busca</div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
