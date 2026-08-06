@@ -71,7 +71,7 @@ const ADMIN_TABS = [
   { value: "clientes",    label: "Clientes",     icon: Users },
   { value: "pedidos",     label: "Pedidos",      icon: ClipboardList },
   { value: "faturamento", label: "Faturamento",  icon: BarChart2 },
-  { value: "giro",        label: "Giro",         icon: Repeat },
+  { value: "giro",        label: "Balanço Ophicina", icon: Repeat },
 ]
 
 const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
@@ -1970,7 +1970,7 @@ export default function AdminPage() {
             <TabsContent value="giro">
               <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-bold text-[#0F172A]">Giro & Estoque</h2>
+                  <h2 className="text-xl font-bold text-[#0F172A]">Balanço Ophicina</h2>
                   <p className="text-sm text-muted-foreground">
                     Faça upload do Excel de giro (aba "geral") para ver o resumo por rede, loja e produto.
                   </p>
