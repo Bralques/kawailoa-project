@@ -318,17 +318,21 @@ export default function AdminPage() {
       const pageWidth = doc.internal.pageSize.getWidth()
       const margin = 40
       const NAVY: [number, number, number] = [15, 23, 42]
-      const AMBER: [number, number, number] = [245, 158, 11]
+      const SITE_BLUE: [number, number, number] = [0, 115, 201]
       const generatedAt = new Date().toLocaleString("pt-BR")
 
+      // logo-dark.png is 557×448 — keep its real aspect ratio so it doesn't stretch
+      const logoHeight = 34
+      const logoWidth = logoHeight * (557 / 448)
+
       const drawHeaderFooter = (sectionTitle: string, subtitle?: string) => (data: { pageNumber: number }) => {
-        doc.addImage(logoDataUrl, "PNG", margin, 24, 95, 34)
+        doc.addImage(logoDataUrl, "PNG", margin, 24, logoWidth, logoHeight)
         doc.setFontSize(9)
         doc.setTextColor(100, 116, 139)
         doc.text(giroFileName || "Balanço Ophicina", pageWidth - margin, 34, { align: "right" })
         doc.text(generatedAt, pageWidth - margin, 46, { align: "right" })
 
-        doc.setDrawColor(...AMBER)
+        doc.setDrawColor(...SITE_BLUE)
         doc.setLineWidth(2)
         doc.line(margin, 72, pageWidth - margin, 72)
 
@@ -372,6 +376,21 @@ export default function AdminPage() {
         headStyles: { fillColor: NAVY, textColor: 255, fontSize: 9 },
         styles: { fontSize: 9 },
         didDrawPage: drawHeaderFooter("Giro por Loja"),
+      })
+
+      // ── Giro por Produto (por loja) ──────────────────────────────────────
+      doc.addPage()
+      autoTable(doc, {
+        startY: 110,
+        margin: { top: 110 },
+        head: [["Referência", "Descrição", "Loja", "Vendas", "Entradas", "Giro"]],
+        body: [...giroRows]
+          .map((r) => ({ ...r, giro: giroRatio(r.vendas, r.entradas) }))
+          .sort((a, b) => b.giro - a.giro)
+          .map((r) => [r.referencia, r.descricao, r.loja, r.vendas.toLocaleString("pt-BR"), r.entradas.toLocaleString("pt-BR"), pct(r.giro)]),
+        headStyles: { fillColor: NAVY, textColor: 255, fontSize: 8 },
+        styles: { fontSize: 8 },
+        didDrawPage: drawHeaderFooter("Giro por Produto"),
       })
 
       // ── Performance por Produto (Rede) ──────────────────────────────────
