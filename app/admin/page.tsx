@@ -17,8 +17,11 @@ import {
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
   ClipboardList, Download, Calendar, ChevronLeft, Menu, BarChart2, ArrowUpDown,
-  Inbox,
+  Inbox, Repeat,
 } from "lucide-react"
+import {
+  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
+} from "recharts"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
@@ -68,12 +71,46 @@ const ADMIN_TABS = [
   { value: "clientes",    label: "Clientes",     icon: Users },
   { value: "pedidos",     label: "Pedidos",      icon: ClipboardList },
   { value: "faturamento", label: "Faturamento",  icon: BarChart2 },
+  { value: "giro",        label: "Giro",         icon: Repeat },
 ]
 
 const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
   novo: "Novo",
   em_andamento: "Em andamento",
   concluido: "Concluído",
+}
+
+// ─── Giro types ───────────────────────────────────────────────────────────────
+interface GiroRow {
+  referencia: string
+  descricao: string
+  loja: string
+  rede: string
+  marca: string
+  departamento: string
+  vendas: number
+  entradas: number
+  estoque: number
+}
+
+interface GiroGroupStat { label: string; vendas: number; entradas: number; giro: number }
+
+function giroRatio(vendas: number, entradas: number): number {
+  return entradas > 0 ? Math.min(vendas / entradas, 1) : 0
+}
+
+function groupGiro(rows: GiroRow[], keyFn: (r: GiroRow) => string): GiroGroupStat[] {
+  const map = new Map<string, { vendas: number; entradas: number }>()
+  for (const r of rows) {
+    const k = keyFn(r) || "—"
+    const cur = map.get(k) ?? { vendas: 0, entradas: 0 }
+    cur.vendas += r.vendas
+    cur.entradas += r.entradas
+    map.set(k, cur)
+  }
+  return [...map.entries()]
+    .map(([label, v]) => ({ label, ...v, giro: giroRatio(v.vendas, v.entradas) }))
+    .sort((a, b) => b.giro - a.giro)
 }
 
 // ─── Faturamento types ────────────────────────────────────────────────────────
@@ -136,6 +173,98 @@ export default function AdminPage() {
   const [fatLoading, setFatLoading] = useState(false)
   const [fatStatus, setFatStatus] = useState("")
   const [fatSortBrand, setFatSortBrand] = useState<string>("total")
+
+  // ── Giro state ─────────────────────────────────────────────────────────────
+  const [giroRows, setGiroRows] = useState<GiroRow[]>([])
+  const [giroFileName, setGiroFileName] = useState("")
+  const [giroLoading, setGiroLoading] = useState(false)
+  const [giroStatus, setGiroStatus] = useState("")
+  const [giroView, setGiroView] = useState<"rede" | "loja" | "produto" | "estoque">("rede")
+  const [giroSearch, setGiroSearch] = useState("")
+
+  const handleGiroFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) { setGiroStatus("Nenhum arquivo detectado."); return }
+
+    setGiroLoading(true)
+    setGiroStatus(`Lendo ${file.name}…`)
+
+    const reader = new FileReader()
+    reader.onerror = () => {
+      setGiroStatus("Erro ao ler o arquivo.")
+      setGiroLoading(false)
+    }
+
+    reader.onload = async (ev) => {
+      try {
+        setGiroStatus("Processando planilha…")
+        const data = new Uint8Array(ev.target?.result as ArrayBuffer)
+        const wb = XLSX.read(data, { type: "array" })
+        const sheetName = wb.SheetNames.find((n) => n.trim().toLowerCase() === "geral") ?? wb.SheetNames[0]
+        const ws = wb.Sheets[sheetName]
+        const raw: Record<string, unknown>[] = XLSX.utils.sheet_to_json(ws, { defval: "" })
+
+        const rows: GiroRow[] = raw
+          .map((r) => ({
+            referencia: String(r["referência"] ?? "").trim(),
+            descricao: String(r["descrição básica"] ?? "").trim(),
+            loja: String(r["nome loja"] ?? "").trim(),
+            rede: String(r["grupo franqueado"] ?? "").trim(),
+            marca: String(r["marca"] ?? "").trim(),
+            departamento: String(r["departamento"] ?? "").trim(),
+            vendas: Number(r["vendas"]) || 0,
+            entradas: Number(r["entradas*"]) || 0,
+            estoque: Number(r["estoque final"]) || 0,
+          }))
+          .filter((r) => r.referencia && r.loja)
+
+        if (!rows.length) {
+          setGiroStatus("Nenhuma linha válida encontrada. Verifique se a aba 'geral' existe no arquivo.")
+          setGiroLoading(false)
+          return
+        }
+
+        setGiroStatus("Salvando…")
+        const payload = JSON.stringify({ rows, fileName: file.name })
+        const blob = new Blob([payload], { type: "application/json" })
+        await supabase.storage.from("uploads").upload("giro/data.json", blob, {
+          contentType: "application/json",
+          upsert: true,
+        })
+
+        setGiroRows(rows)
+        setGiroFileName(file.name)
+        setGiroSearch("")
+        setGiroStatus("")
+        setGiroLoading(false)
+        e.target.value = ""
+      } catch (err) {
+        setGiroStatus(`Erro: ${err instanceof Error ? err.message : String(err)}`)
+        setGiroLoading(false)
+      }
+    }
+
+    reader.readAsArrayBuffer(file)
+  }
+
+  const giroTotalVendas = giroRows.reduce((s, r) => s + r.vendas, 0)
+  const giroTotalEntradas = giroRows.reduce((s, r) => s + r.entradas, 0)
+  const giroTotalEstoque = giroRows.reduce((s, r) => s + r.estoque, 0)
+  const giroGeral = giroRatio(giroTotalVendas, giroTotalEntradas)
+
+  const giroPorRede = groupGiro(giroRows, (r) => r.rede)
+  const giroPorLoja = groupGiro(giroRows, (r) => r.loja)
+
+  const giroProdutoRows = giroRows
+    .filter((r) => {
+      if (!giroSearch) return true
+      const q = giroSearch.toLowerCase()
+      return r.referencia.toLowerCase().includes(q) || r.loja.toLowerCase().includes(q) || r.descricao.toLowerCase().includes(q)
+    })
+    .map((r) => ({ ...r, giro: giroRatio(r.vendas, r.entradas) }))
+    .sort((a, b) => (giroView === "estoque" ? b.estoque - a.estoque : b.giro - a.giro))
+
+  const pct = (v: number) => `${(v * 100).toFixed(0)}%`
 
   const handleFaturamentoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -447,6 +576,19 @@ export default function AdminPage() {
           setFatRows(rows)
           setFatBrands(brands)
           setFatFileName(fileName)
+        } catch {
+          // corrupted file — ignore, user can re-upload
+        }
+      }
+
+      // Load persisted giro data
+      const { data: giroFile } = await supabase.storage.from("uploads").download("giro/data.json")
+      if (giroFile) {
+        try {
+          const text = await giroFile.text()
+          const { rows, fileName } = JSON.parse(text)
+          setGiroRows(rows)
+          setGiroFileName(fileName)
         } catch {
           // corrupted file — ignore, user can re-upload
         }
@@ -1818,6 +1960,177 @@ export default function AdminPage() {
                       </tfoot>
                     </table>
                   </div>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                GIRO TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="giro">
+              <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-[#0F172A]">Giro & Estoque</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Faça upload do Excel de giro (aba "geral") para ver o resumo por rede, loja e produto.
+                  </p>
+                </div>
+                <label className="cursor-pointer shrink-0">
+                  <div className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg border text-sm font-medium transition-colors ${giroLoading ? "opacity-50 cursor-not-allowed border-border bg-muted text-muted-foreground" : "border-[#0F172A] bg-[#0F172A] text-white hover:bg-[#1E293B]"}`}>
+                    <Upload className="h-4 w-4" />
+                    {giroLoading ? "Processando..." : giroFileName ? "Trocar arquivo" : "Carregar Excel"}
+                  </div>
+                  <input type="file" accept=".xlsx,.xls,.csv" onChange={handleGiroFile} disabled={giroLoading} className="hidden" />
+                </label>
+              </div>
+
+              {giroStatus && (
+                <div className={`mb-4 rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 ${giroStatus.startsWith("Erro") || giroStatus.startsWith("Nenhum") ? "bg-red-50 border-red-200 text-red-700" : "bg-blue-50 border-blue-200 text-blue-700"}`}>
+                  <span>{giroStatus}</span>
+                  <button onClick={() => setGiroStatus("")} className="shrink-0 opacity-60 hover:opacity-100"><X className="h-4 w-4" /></button>
+                </div>
+              )}
+
+              {!giroRows.length ? (
+                <div className="rounded-xl border-2 border-dashed border-border/60 bg-white py-20 text-center">
+                  <Repeat className="h-12 w-12 mx-auto mb-3 text-muted-foreground/20" />
+                  <h3 className="text-base font-semibold text-muted-foreground mb-1">Nenhum arquivo carregado</h3>
+                  <p className="text-sm text-muted-foreground/70">Carregue o Excel de giro para ver o resumo</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Summary cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                      <p className="text-xs text-muted-foreground mb-1">Giro Geral</p>
+                      <p className="text-xl font-black text-[#0F172A]">{pct(giroGeral)}</p>
+                      <p className="text-[10px] text-muted-foreground mt-1">{giroFileName}</p>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                      <p className="text-xs text-muted-foreground mb-1">Total Vendas</p>
+                      <p className="text-xl font-black text-[#0F172A]">{giroTotalVendas.toLocaleString("pt-BR")}</p>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                      <p className="text-xs text-muted-foreground mb-1">Total Entradas</p>
+                      <p className="text-xl font-black text-[#0F172A]">{giroTotalEntradas.toLocaleString("pt-BR")}</p>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                      <p className="text-xs text-muted-foreground mb-1">Estoque Atual</p>
+                      <p className="text-xl font-black text-[#0F172A]">{giroTotalEstoque.toLocaleString("pt-BR")}</p>
+                    </div>
+                  </div>
+
+                  {/* Sub-view switcher */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {([
+                      { value: "rede", label: "Giro por Rede" },
+                      { value: "loja", label: "Giro por Loja" },
+                      { value: "produto", label: "Giro por Produto" },
+                      { value: "estoque", label: "Estoque por Produto" },
+                    ] as const).map((v) => (
+                      <button
+                        key={v.value}
+                        onClick={() => setGiroView(v.value)}
+                        className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${giroView === v.value ? "bg-[#0F172A] text-white" : "bg-muted/60 text-muted-foreground hover:bg-muted"}`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(giroView === "rede" || giroView === "loja") && (() => {
+                    const groupData = giroView === "rede" ? giroPorRede : giroPorLoja
+                    return (
+                      <div className="space-y-4">
+                        <div className="rounded-xl border border-border/60 bg-white p-4 shadow-sm">
+                          <h3 className="text-sm font-semibold text-[#0F172A] mb-4">
+                            {giroView === "rede" ? "Giro por Rede" : "Giro por Loja"}
+                          </h3>
+                          <ResponsiveContainer width="100%" height={Math.max(240, groupData.length * 34)}>
+                            <BarChart data={groupData} layout="vertical" margin={{ top: 8, right: 24, left: 8, bottom: 8 }}>
+                              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" />
+                              <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => `${Math.round(v * 100)}%`} tick={{ fontSize: 12 }} />
+                              <YAxis type="category" dataKey="label" width={200} tick={{ fontSize: 11 }} />
+                              <RechartsTooltip formatter={(value: number) => [pct(value), "Giro"]} />
+                              <Bar dataKey="giro" fill="#F59E0B" radius={[0, 6, 6, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+
+                        <div className="rounded-xl border border-border/60 bg-white shadow-sm overflow-auto">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="border-b border-border/60 bg-muted/40">
+                                <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">
+                                  {giroView === "rede" ? "Rede" : "Loja"}
+                                </th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Vendas</th>
+                                <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Entradas</th>
+                                <th className="px-4 py-3 text-right font-black text-[#0F172A] whitespace-nowrap border-l border-border/60">Giro</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {groupData.map((g, i) => (
+                                <tr key={g.label} className={`border-b border-border/40 last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"}`}>
+                                  <td className="px-4 py-2.5 font-medium text-[#0F172A]">{g.label}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{g.vendas.toLocaleString("pt-BR")}</td>
+                                  <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{g.entradas.toLocaleString("pt-BR")}</td>
+                                  <td className="px-4 py-2.5 text-right font-bold text-[#0F172A] tabular-nums border-l border-border/60">{pct(g.giro)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )
+                  })()}
+
+                  {(giroView === "produto" || giroView === "estoque") && (
+                    <div className="space-y-4">
+                      <div className="relative max-w-xs">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                        <input
+                          type="text"
+                          placeholder="Buscar referência, descrição ou loja..."
+                          value={giroSearch}
+                          onChange={(e) => setGiroSearch(e.target.value)}
+                          className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-border/60 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                      </div>
+
+                      <div className="rounded-xl border border-border/60 bg-white shadow-sm overflow-auto max-h-[600px]">
+                        <table className="w-full text-sm">
+                          <thead className="sticky top-0 z-10">
+                            <tr className="border-b border-border/60 bg-muted/90 backdrop-blur">
+                              <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Referência</th>
+                              <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Descrição</th>
+                              <th className="px-4 py-3 text-left font-semibold text-[#0F172A] whitespace-nowrap">Loja</th>
+                              <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Vendas</th>
+                              <th className="px-4 py-3 text-right font-semibold text-[#0F172A] whitespace-nowrap">Entradas</th>
+                              <th className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${giroView === "estoque" ? "font-black text-[#0F172A] border-l border-border/60" : "text-[#0F172A]"}`}>Estoque</th>
+                              <th className={`px-4 py-3 text-right whitespace-nowrap ${giroView === "produto" ? "font-black text-[#0F172A] border-l border-border/60" : "font-semibold text-[#0F172A]"}`}>Giro</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {giroProdutoRows.map((r, i) => (
+                              <tr key={`${r.referencia}-${r.loja}`} className={`border-b border-border/40 last:border-0 ${i % 2 === 0 ? "bg-white" : "bg-muted/10"} hover:bg-blue-50/50 transition-colors`}>
+                                <td className="px-4 py-2.5 font-medium text-[#0F172A] whitespace-nowrap">{r.referencia}</td>
+                                <td className="px-4 py-2.5 text-muted-foreground max-w-56 truncate">{r.descricao}</td>
+                                <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">{r.loja}</td>
+                                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.vendas}</td>
+                                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">{r.entradas}</td>
+                                <td className={`px-4 py-2.5 text-right tabular-nums ${giroView === "estoque" ? "font-bold text-[#0F172A] border-l border-border/60" : "text-muted-foreground"}`}>{r.estoque}</td>
+                                <td className={`px-4 py-2.5 text-right tabular-nums ${giroView === "produto" ? "font-bold text-[#0F172A] border-l border-border/60" : "text-muted-foreground"}`}>{pct(r.giro)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {giroProdutoRows.length === 0 && (
+                          <div className="text-center py-10 text-muted-foreground text-sm">Nenhum resultado para essa busca</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </TabsContent>
