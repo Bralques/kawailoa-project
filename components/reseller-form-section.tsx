@@ -22,6 +22,8 @@ export function ResellerFormSection() {
     city: "",
     currentBrands: "",
     instagram: "",
+    email: "",
+    phone: "",
     interestedBrands: [] as string[],
   })
 
@@ -52,6 +54,8 @@ export function ResellerFormSection() {
       !formData.city ||
       !formData.currentBrands ||
       !formData.instagram ||
+      !formData.email ||
+      !formData.phone ||
       formData.interestedBrands.length === 0
     ) {
       toast({
@@ -70,6 +74,8 @@ export function ResellerFormSection() {
         body: JSON.stringify({
           type: "revendedor",
           name: formData.storeName,
+          email: formData.email,
+          phone: formData.phone,
           data: {
             cnpj: formData.cnpj,
             city: formData.city,
@@ -92,6 +98,8 @@ export function ResellerFormSection() {
         city: "",
         currentBrands: "",
         instagram: "",
+        email: "",
+        phone: "",
         interestedBrands: [],
       })
     } catch {
@@ -225,8 +233,40 @@ export function ResellerFormSection() {
                   </div>
                 </div>
 
-                <div className="border-t pt-8">
-                  <h3 className="text-2xl font-bold mb-8">Informações de Contato</h3>
+                <div className="border-t pt-8 space-y-8">
+                  <h3 className="text-2xl font-bold">Informações de Contato</h3>
+
+                  <div className="grid md:grid-cols-2 gap-8">
+                    <div className="space-y-3">
+                      <Label htmlFor="email" className="text-base">
+                        Email *
+                      </Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="seu@email.com"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        required
+                        className="h-14 text-base"
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      <Label htmlFor="phone" className="text-base">
+                        Telefone *
+                      </Label>
+                      <Input
+                        id="phone"
+                        type="tel"
+                        placeholder="(00) 00000-0000"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        required
+                        className="h-14 text-base"
+                      />
+                    </div>
+                  </div>
 
                   <div className="space-y-3">
                     <Label htmlFor="instagram" className="text-base">
