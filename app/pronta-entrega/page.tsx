@@ -7,7 +7,7 @@ import { StoreFeatured } from "@/components/store/store-featured"
 import { StoreNewArrivals } from "@/components/store/store-new-arrivals"
 import { StoreLifestyleBanner } from "@/components/store/store-lifestyle-banner"
 import { StoreBrands } from "@/components/store/store-brands"
-import { StoreKawaiSports } from "@/components/store/store-kawai-sports"
+import { StoreSportsTeaser } from "@/components/store/store-sports-teaser"
 import { StoreManifesto } from "@/components/store/store-manifesto"
 import { StoreNewsletter } from "@/components/store/store-newsletter"
 
@@ -23,7 +23,7 @@ export default function StoreHomePage() {
         <StoreNewArrivals />
         <StoreLifestyleBanner />
         <StoreBrands />
-        <StoreKawaiSports />
+        <StoreSportsTeaser />
         <StoreManifesto />
         <StoreNewsletter />
       </main>
