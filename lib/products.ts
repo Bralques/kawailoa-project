@@ -21,6 +21,17 @@ export interface Product {
 }
 
 export const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok", "Allabard"] as const
+
+/**
+ * Kawai Sports brands (licensed club merchandise). Scoped to the store only —
+ * not part of BRANDS, so they stay out of the reseller form, catalogs and
+ * marketing tabs, which are specific to the surf/street representação business.
+ */
+export const SPORTS_BRANDS = ["São Paulo", "Santos", "Corinthians"] as const
+
+/** Every brand sold in the Kawailoa Store (surf/street + Kawai Sports). */
+export const STORE_BRANDS = [...BRANDS, ...SPORTS_BRANDS] as const
+
 export const CATEGORIES = [
   "Camisetas",
   "Bermudas",

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { BRANDS, CATEGORIES } from "@/lib/products"
+import { STORE_BRANDS, CATEGORIES } from "@/lib/products"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -63,7 +63,7 @@ export function ProductFilters({
       <div>
         <h4 className="font-semibold text-sm text-[#0F172A] mb-3">Marcas</h4>
         <div className="space-y-2.5">
-          {BRANDS.map((brand) => (
+          {STORE_BRANDS.map((brand) => (
             <div key={brand} className="flex items-center gap-2.5">
               <Checkbox
                 id={`brand-${brand}`}

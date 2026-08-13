@@ -29,7 +29,7 @@ import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { logout } from "@/lib/auth"
 import {
-  BRANDS, CATEGORIES, getProducts, addProduct, deleteProduct,
+  BRANDS, STORE_BRANDS, CATEGORIES, getProducts, addProduct, deleteProduct,
   updateProduct, formatPrice, type Product, type ProductVariation,
 } from "@/lib/products"
 import {
@@ -1300,7 +1300,7 @@ export default function AdminPage() {
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label>
-                              <Select value={pBrand} onValueChange={setPBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
+                              <Select value={pBrand} onValueChange={setPBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{STORE_BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Categoria <span className="text-destructive">*</span></Label>
@@ -1337,7 +1337,7 @@ export default function AdminPage() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div className="relative sm:col-span-2 lg:col-span-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" /><Input placeholder="Buscar nome, marca..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} className="pl-8 h-9 text-sm" /></div>
-                      <Select value={filterBrand} onValueChange={setFilterBrand}><SelectTrigger className={`h-9 text-sm ${filterBrand !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Todas as marcas" /></SelectTrigger><SelectContent><SelectItem value="all">Todas as marcas</SelectItem>{BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
+                      <Select value={filterBrand} onValueChange={setFilterBrand}><SelectTrigger className={`h-9 text-sm ${filterBrand !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Todas as marcas" /></SelectTrigger><SelectContent><SelectItem value="all">Todas as marcas</SelectItem>{STORE_BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
                       <Select value={filterCategory} onValueChange={setFilterCategory}><SelectTrigger className={`h-9 text-sm ${filterCategory !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Todas as categorias" /></SelectTrigger><SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
                       <Select value={filterStock} onValueChange={setFilterStock}><SelectTrigger className={`h-9 text-sm ${filterStock !== "all" ? "border-primary/60 bg-primary/5 text-primary font-medium" : ""}`}><SelectValue placeholder="Estoque" /></SelectTrigger><SelectContent><SelectItem value="all">Todo estoque</SelectItem><SelectItem value="in-stock">Com estoque</SelectItem><SelectItem value="low-stock">Estoque baixo (≤ 5)</SelectItem><SelectItem value="out-of-stock">Sem estoque</SelectItem></SelectContent></Select>
                     </div>
