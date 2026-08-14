@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { login, isAuthenticated, getRole } from "@/lib/auth"
+import { loginAdmin, loginClient, setClientPassword, isAuthenticated, getRole } from "@/lib/auth"
 import { maskCnpj } from "@/lib/clients"
 import Link from "next/link"
-import { Eye, EyeOff, ArrowLeft, Lock, Building2, ChevronRight } from "lucide-react"
+import { Eye, EyeOff, ArrowLeft, Lock, Building2, ChevronRight, KeyRound } from "lucide-react"
 
 const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okdok", "Allabard"]
 
@@ -18,10 +18,22 @@ type LoginMode = "client" | "admin"
 export default function LoginPage() {
   const router = useRouter()
   const [mode, setMode] = useState<LoginMode>("client")
-  const [credential, setCredential] = useState("")
+
+  const [cnpj, setCnpj] = useState("")
+  const [clientPasswordInput, setClientPasswordInput] = useState("")
+  const [adminPassword, setAdminPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+
+  // First-access forced password reset
+  const [resetStep, setResetStep] = useState(false)
+  const [pendingClient, setPendingClient] = useState<{ id: string; name: string } | null>(null)
+  const [currentPasswordForReset, setCurrentPasswordForReset] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [resetLoading, setResetLoading] = useState(false)
+  const [resetError, setResetError] = useState("")
 
   // If already authenticated, redirect to the right area
   useEffect(() => {
@@ -31,41 +43,84 @@ export default function LoginPage() {
   }, [router])
 
   const handleCnpjChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCredential(maskCnpj(e.target.value))
-    setError("")
-  }
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCredential(e.target.value)
+    setCnpj(maskCnpj(e.target.value))
     setError("")
   }
 
   const switchMode = (next: LoginMode) => {
     setMode(next)
-    setCredential("")
+    setCnpj("")
+    setClientPasswordInput("")
+    setAdminPassword("")
     setError("")
     setShowPassword(false)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleClientSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setIsLoading(true)
 
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    const result = await loginClient(cnpj, clientPasswordInput)
 
-    const result = await login(credential)
-
-    if (result) {
-      router.push(result.role === "admin" ? "/admin" : "/catalogs")
-    } else {
-      setError(
-        mode === "client"
-          ? "CNPJ não encontrado ou não cadastrado. Verifique com a equipe Kawailoa."
-          : "Senha incorreta. Tente novamente."
-      )
+    if ("error" in result) {
+      setError(result.error)
       setIsLoading(false)
+      return
     }
+
+    if (result.mustResetPassword) {
+      setPendingClient({ id: result.clientId, name: result.clientName })
+      setCurrentPasswordForReset(clientPasswordInput)
+      setResetStep(true)
+      setIsLoading(false)
+      return
+    }
+
+    router.push("/catalogs")
+  }
+
+  const handleAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError("")
+    setIsLoading(true)
+
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const result = await loginAdmin(adminPassword)
+
+    if ("error" in result) {
+      setError(result.error)
+      setIsLoading(false)
+      return
+    }
+
+    router.push("/admin")
+  }
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setResetError("")
+
+    if (newPassword.length < 4) {
+      setResetError("A nova senha precisa ter pelo menos 4 caracteres.")
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setResetError("As senhas não coincidem.")
+      return
+    }
+    if (!pendingClient) return
+
+    setResetLoading(true)
+    const { error: err } = await setClientPassword(pendingClient.id, currentPasswordForReset, newPassword)
+    setResetLoading(false)
+
+    if (err) {
+      setResetError(err)
+      return
+    }
+
+    router.push("/catalogs")
   }
 
   return (
@@ -134,17 +189,96 @@ export default function LoginPage() {
             <Image src="/logo-dark.png" alt="Kawailoa" width={140} height={52} className="h-14 w-auto object-contain" priority />
           </div>
 
+          {/* ── FORCED PASSWORD RESET (first access) ── */}
+          {resetStep && pendingClient && (
+            <>
+              <div className="space-y-1">
+                <div className="h-11 w-11 rounded-full bg-primary/10 flex items-center justify-center mb-3">
+                  <KeyRound className="h-5 w-5 text-primary" />
+                </div>
+                <h2 className="text-2xl font-bold text-[#0F172A]">Defina sua senha</h2>
+                <p className="text-sm text-muted-foreground">
+                  Primeiro acesso de <span className="font-semibold text-foreground">{pendingClient.name}</span>. Escolha uma senha só sua para os próximos logins.
+                </p>
+              </div>
+
+              <form onSubmit={handleResetSubmit} className="space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="newPassword" className="text-sm font-medium text-[#0F172A]">
+                    Nova senha
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
+                    <Input
+                      id="newPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Mínimo 4 caracteres"
+                      value={newPassword}
+                      onChange={(e) => { setNewPassword(e.target.value); setResetError("") }}
+                      required
+                      className={`h-11 pl-10 pr-10 ${resetError ? "border-destructive focus-visible:ring-destructive/20" : ""}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword" className="text-sm font-medium text-[#0F172A]">
+                    Confirmar nova senha
+                  </Label>
+                  <Input
+                    id="confirmPassword"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Repita a nova senha"
+                    value={confirmPassword}
+                    onChange={(e) => { setConfirmPassword(e.target.value); setResetError("") }}
+                    required
+                    className={`h-11 ${resetError ? "border-destructive focus-visible:ring-destructive/20" : ""}`}
+                  />
+                  {resetError && (
+                    <p className="text-xs text-destructive flex items-center gap-1.5">
+                      <span className="w-1 h-1 rounded-full bg-destructive inline-block" />
+                      {resetError}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={resetLoading || !newPassword || !confirmPassword}
+                  className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#0F172A]/50 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                >
+                  {resetLoading ? (
+                    <>
+                      <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    "Salvar e entrar"
+                  )}
+                </button>
+              </form>
+            </>
+          )}
+
           {/* ── CLIENT MODE ── */}
-          {mode === "client" && (
+          {!resetStep && mode === "client" && (
             <>
               <div className="space-y-1 hidden lg:block">
                 <h2 className="text-2xl font-bold text-[#0F172A]">Acesso do cliente</h2>
                 <p className="text-sm text-muted-foreground">
-                  Digite os 8 primeiros dígitos do CNPJ ou o CNPJ completo.
+                  Digite seu CNPJ e senha para acessar a plataforma.
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleClientSubmit} className="space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="cnpj" className="text-sm font-medium text-[#0F172A]">
                     CNPJ da empresa
@@ -156,7 +290,7 @@ export default function LoginPage() {
                       type="text"
                       inputMode="numeric"
                       placeholder="00.000.000/0000-00"
-                      value={credential}
+                      value={cnpj}
                       onChange={handleCnpjChange}
                       required
                       className={`h-11 pl-10 font-mono tracking-wide ${error ? "border-destructive focus-visible:ring-destructive/20" : ""}`}
@@ -164,6 +298,35 @@ export default function LoginPage() {
                   </div>
                   <p className="text-xs text-muted-foreground/60">
                     Pode digitar apenas os 8 primeiros dígitos (raiz do CNPJ).
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="clientPassword" className="text-sm font-medium text-[#0F172A]">
+                    Senha
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
+                    <Input
+                      id="clientPassword"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Sua senha"
+                      value={clientPasswordInput}
+                      onChange={(e) => { setClientPasswordInput(e.target.value); setError("") }}
+                      required
+                      className={`h-11 pl-10 pr-10 ${error ? "border-destructive focus-visible:ring-destructive/20" : ""}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+                      tabIndex={-1}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground/60">
+                    Primeiro acesso? Use os 4 primeiros dígitos do CNPJ como senha.
                   </p>
                   {error && (
                     <p className="text-xs text-destructive flex items-center gap-1.5">
@@ -175,7 +338,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={isLoading || !credential}
+                  disabled={isLoading || !cnpj || !clientPasswordInput}
                   className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#0F172A]/50 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
                 >
                   {isLoading ? (
@@ -207,6 +370,9 @@ export default function LoginPage() {
                   <Link href="/#seja-revendedor" className="inline-block text-sm font-semibold text-primary hover:underline underline-offset-4 transition-colors">
                     Solicitar credenciamento →
                   </Link>
+                  <p className="text-xs text-muted-foreground/60 pt-1">
+                    Esqueceu sua senha? Fale com a equipe Kawailoa para resetar.
+                  </p>
                 </div>
 
                 {/* Admin toggle */}
@@ -226,7 +392,7 @@ export default function LoginPage() {
           )}
 
           {/* ── ADMIN MODE ── */}
-          {mode === "admin" && (
+          {!resetStep && mode === "admin" && (
             <>
               <div className="space-y-1">
                 <button
@@ -241,19 +407,19 @@ export default function LoginPage() {
                 <p className="text-sm text-muted-foreground">Restrito à equipe Kawailoa.</p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleAdminSubmit} className="space-y-5">
                 <div className="space-y-2">
-                  <Label htmlFor="password" className="text-sm font-medium text-[#0F172A]">
+                  <Label htmlFor="adminPassword" className="text-sm font-medium text-[#0F172A]">
                     Senha
                   </Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
                     <Input
-                      id="password"
+                      id="adminPassword"
                       type={showPassword ? "text" : "password"}
                       placeholder="Senha administrativa"
-                      value={credential}
-                      onChange={handlePasswordChange}
+                      value={adminPassword}
+                      onChange={(e) => { setAdminPassword(e.target.value); setError("") }}
                       required
                       className={`h-11 pl-10 pr-10 ${error ? "border-destructive focus-visible:ring-destructive/20" : ""}`}
                     />
@@ -276,7 +442,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={isLoading || !credential}
+                  disabled={isLoading || !adminPassword}
                   className="w-full h-11 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-[#0F172A]/50 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
                 >
                   {isLoading ? (

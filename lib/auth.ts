@@ -1,7 +1,5 @@
 "use client"
 
-import { findClientByCnpj, recordClientLogin } from "./clients"
-
 const ROLE_KEY = "kawailoa_role"
 const CLIENT_ID_KEY = "kawailoa_client_id"
 
@@ -10,36 +8,60 @@ const ADMIN_PASSWORD = "kaw01410"
 
 export type UserRole = "client" | "admin"
 
-export type LoginResult =
-  | { role: "admin" }
-  | { role: "client"; clientId: string; clientName: string }
-  | false
+export type AdminLoginResult = { role: "admin" } | { error: string }
+
+export type ClientLoginResult =
+  | { role: "client"; clientId: string; clientName: string; mustResetPassword: boolean }
+  | { error: string }
+
+export async function loginAdmin(password: string): Promise<AdminLoginResult> {
+  if (typeof window === "undefined") return { error: "Ambiente inválido" }
+  if (password !== ADMIN_PASSWORD) return { error: "Senha incorreta." }
+  localStorage.setItem(ROLE_KEY, "admin")
+  localStorage.removeItem(CLIENT_ID_KEY)
+  return { role: "admin" }
+}
 
 /**
- * Attempts login.
- * - Admin: matches the admin password exactly.
- * - Client: matches an active client by CNPJ (8-digit raiz or full 14-digit).
+ * Client login — requires CNPJ (8-digit raiz or full 14-digit) *and* a
+ * password. Verification happens server-side in /api/client-auth so the
+ * password hash never reaches the browser.
  */
-export async function login(credential: string): Promise<LoginResult> {
-  if (typeof window === "undefined") return false
+export async function loginClient(cnpj: string, password: string): Promise<ClientLoginResult> {
+  if (typeof window === "undefined") return { error: "Ambiente inválido" }
 
-  // Admin login
-  if (credential === ADMIN_PASSWORD) {
-    localStorage.setItem(ROLE_KEY, "admin")
-    localStorage.removeItem(CLIENT_ID_KEY)
-    return { role: "admin" }
+  const res = await fetch("/api/client-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "login", cnpj, password }),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) return { error: json.error || "Não foi possível entrar." }
+
+  localStorage.setItem(ROLE_KEY, "client")
+  localStorage.setItem(CLIENT_ID_KEY, json.client.id)
+  return {
+    role: "client",
+    clientId: json.client.id,
+    clientName: json.client.companyName,
+    mustResetPassword: Boolean(json.mustResetPassword),
   }
+}
 
-  // CNPJ login
-  const client = await findClientByCnpj(credential)
-  if (client) {
-    localStorage.setItem(ROLE_KEY, "client")
-    localStorage.setItem(CLIENT_ID_KEY, client.id)
-    await recordClientLogin(client.id)
-    return { role: "client", clientId: client.id, clientName: client.companyName }
-  }
-
-  return false
+/** Sets a new password for the logged-in client, re-verifying the current one server-side. */
+export async function setClientPassword(
+  clientId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ error: string | null }> {
+  const res = await fetch("/api/client-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "set-password", clientId, currentPassword, newPassword }),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) return { error: json.error || "Não foi possível salvar a nova senha." }
+  return { error: null }
 }
 
 export function logout(): void {

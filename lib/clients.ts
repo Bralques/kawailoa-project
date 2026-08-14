@@ -12,6 +12,7 @@ export interface Client {
   registeredAt: string
   lastLoginAt: string | null
   loginCount: number
+  passwordSet: boolean // false = still on the default (first-access) password
 }
 
 type ClientRow = {
@@ -26,7 +27,13 @@ type ClientRow = {
   registered_at: string
   last_login_at: string | null
   login_count: number
+  password_set: boolean
 }
+
+// Explicitly excludes password_hash — this file is used from client-side
+// ("use client") code, and that column must never reach the browser.
+const CLIENT_COLUMNS =
+  "id, company_name, trade_name, cnpj, contact_name, email, phone, active, registered_at, last_login_at, login_count, password_set"
 
 function rowToClient(row: ClientRow): Client {
   return {
@@ -41,17 +48,18 @@ function rowToClient(row: ClientRow): Client {
     registeredAt: row.registered_at,
     lastLoginAt: row.last_login_at,
     loginCount: row.login_count,
+    passwordSet: row.password_set,
   }
 }
 
 export async function getClientById(id: string): Promise<Client | null> {
-  const { data, error } = await supabase.from("clients").select("*").eq("id", id).single()
+  const { data, error } = await supabase.from("clients").select(CLIENT_COLUMNS).eq("id", id).single()
   if (error || !data) return null
   return rowToClient(data as ClientRow)
 }
 
 export async function bulkAddClients(
-  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount">>
+  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">>
 ): Promise<{ added: number; errors: string[] }> {
   const errors: string[] = []
   let added = 0
@@ -85,14 +93,14 @@ export async function bulkAddClients(
 export async function getClients(): Promise<Client[]> {
   const { data, error } = await supabase
     .from("clients")
-    .select("*")
+    .select(CLIENT_COLUMNS)
     .order("registered_at", { ascending: false })
   if (error) { console.error(error?.message ?? error); return [] }
   return (data as ClientRow[]).map(rowToClient)
 }
 
 export async function addClient(
-  data: Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount">
+  data: Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">
 ): Promise<{ client: Client | null; error: string | null }> {
   const { data: row, error } = await supabase
     .from("clients")
@@ -105,10 +113,20 @@ export async function addClient(
       phone: data.phone,
       active: data.active,
     })
-    .select()
+    .select(CLIENT_COLUMNS)
     .single()
   if (error) return { client: null, error: error.message }
   return { client: rowToClient(row as ClientRow), error: null }
+}
+
+/** Resets a client back to the default (first-access) password. */
+export async function resetClientPassword(id: string): Promise<{ error: string | null }> {
+  const { error } = await supabase
+    .from("clients")
+    .update({ password_hash: null, password_set: false })
+    .eq("id", id)
+  if (error) return { error: error.message }
+  return { error: null }
 }
 
 export async function updateClient(
@@ -133,52 +151,6 @@ export async function updateClient(
 export async function deleteClient(id: string): Promise<void> {
   const { error } = await supabase.from("clients").delete().eq("id", id)
   if (error) console.error(error?.message ?? error)
-}
-
-export async function recordClientLogin(id: string): Promise<void> {
-  const { data: row } = await supabase
-    .from("clients")
-    .select("login_count")
-    .eq("id", id)
-    .single()
-  const count = (row as { login_count: number } | null)?.login_count ?? 0
-  await supabase.from("clients").update({
-    last_login_at: new Date().toISOString(),
-    login_count: count + 1,
-  }).eq("id", id)
-}
-
-/**
- * Find an active client by CNPJ.
- * Accepts 8-digit raiz or full 14-digit CNPJ.
- */
-export async function findClientByCnpj(input: string): Promise<Client | null> {
-  const digits = input.replace(/\D/g, "")
-
-  if (digits.length === 8) {
-    const { data, error } = await supabase
-      .from("clients")
-      .select("*")
-      .eq("active", true)
-      .like("cnpj", `${digits}%`)
-      .limit(1)
-    if (error || !data || data.length === 0) return null
-    return rowToClient(data[0] as ClientRow)
-  }
-
-  if (digits.length >= 11) {
-    const normalized = digits.slice(0, 14).padStart(14, "0")
-    const { data, error } = await supabase
-      .from("clients")
-      .select("*")
-      .eq("active", true)
-      .eq("cnpj", normalized)
-      .limit(1)
-    if (error || !data || data.length === 0) return null
-    return rowToClient(data[0] as ClientRow)
-  }
-
-  return null
 }
 
 export function formatCnpj(cnpj: string): string {

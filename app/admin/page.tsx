@@ -17,7 +17,7 @@ import {
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
   ClipboardList, Download, Calendar, ChevronLeft, Menu, BarChart2, ArrowUpDown,
-  Inbox, Repeat,
+  Inbox, Repeat, KeyRound,
 } from "lucide-react"
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
@@ -34,7 +34,7 @@ import {
 } from "@/lib/products"
 import {
   getClients, addClient, updateClient, deleteClient, bulkAddClients,
-  formatCnpj, maskCnpj, type Client,
+  resetClientPassword, formatCnpj, maskCnpj, type Client,
 } from "@/lib/clients"
 import * as XLSX from "xlsx"
 import {
@@ -637,7 +637,7 @@ export default function AdminPage() {
   const [cActive, setCActive] = useState(true)
 
   // ── Bulk import state ─────────────────────────────────────────────────────
-  type ImportRow = Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount">
+  type ImportRow = Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">
   const [importRows, setImportRows] = useState<ImportRow[]>([])
   const [importFileName, setImportFileName] = useState("")
   const [importLoading, setImportLoading] = useState(false)
@@ -1005,6 +1005,13 @@ export default function AdminPage() {
 
   const handleToggleClientStatus = async (id: string, active: boolean) => {
     await updateClient(id, { active }); setClients(await getClients())
+  }
+
+  const handleResetClientPassword = async (id: string) => {
+    if (!confirm("Resetar a senha deste cliente? Ele voltará a usar os 4 primeiros dígitos do CNPJ como senha até definir uma nova.")) return
+    const { error } = await resetClientPassword(id)
+    if (error) { alert(`Erro ao resetar senha: ${error}`); return }
+    setClients(await getClients())
   }
 
   const filteredClients = clients.filter((c) => {
@@ -1835,6 +1842,11 @@ export default function AdminPage() {
                           <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${client.active ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-600 border-red-200"}`}>
                             {client.active ? "Ativo" : "Inativo"}
                           </span>
+                          {!client.passwordSet && (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200">
+                              Senha padrão
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                           <span className="font-mono">{formatCnpj(client.cnpj)}</span>
@@ -1854,6 +1866,7 @@ export default function AdminPage() {
                         >
                           {client.active ? "Desativar" : "Ativar"}
                         </Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleResetClientPassword(client.id)} title="Resetar senha" className="h-8 w-8 hover:bg-muted"><KeyRound className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" onClick={() => loadClientForEdit(client)} className="h-8 w-8 hover:bg-muted"><Pencil className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="icon" onClick={() => handleDeleteClient(client.id)} className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
