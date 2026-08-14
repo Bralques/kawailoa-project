@@ -1,5 +1,3 @@
-import { supabase } from "./supabase"
-
 export interface Order {
   id: string
   clientId: string
@@ -32,14 +30,17 @@ function rowToOrder(row: OrderRow): Order {
   }
 }
 
+/**
+ * Order data now goes through server-side API routes backed by the
+ * Supabase service role key — "orders" is exactly the purchase-history
+ * data that must not be dumpable via the public anon key.
+ */
+
 export async function getOrdersByClient(clientId: string): Promise<Order[]> {
-  const { data, error } = await supabase
-    .from("orders")
-    .select("*")
-    .eq("client_id", clientId)
-    .order("uploaded_at", { ascending: false })
-  if (error) { console.error(error.message); return [] }
-  return (data as OrderRow[]).map(rowToOrder)
+  const res = await fetch(`/api/client/${clientId}/orders`)
+  if (!res.ok) { console.error(await res.text()); return [] }
+  const { orders } = await res.json()
+  return (orders as OrderRow[]).map(rowToOrder)
 }
 
 export async function addOrder(data: {
@@ -49,22 +50,17 @@ export async function addOrder(data: {
   originalName: string
   description: string
 }): Promise<{ order: Order | null; error: string | null }> {
-  const { data: row, error } = await supabase
-    .from("orders")
-    .insert({
-      client_id: data.clientId,
-      file_url: data.fileUrl,
-      file_name: data.fileName,
-      original_name: data.originalName,
-      description: data.description,
-    })
-    .select()
-    .single()
-  if (error) return { order: null, error: error.message }
-  return { order: rowToOrder(row as OrderRow), error: null }
+  const res = await fetch("/api/admin/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) return { order: null, error: json.error || "Erro ao adicionar pedido" }
+  return { order: rowToOrder(json.order as OrderRow), error: null }
 }
 
 export async function deleteOrder(id: string): Promise<void> {
-  const { error } = await supabase.from("orders").delete().eq("id", id)
-  if (error) console.error(error.message)
+  const res = await fetch(`/api/admin/orders/${id}`, { method: "DELETE" })
+  if (!res.ok) console.error(await res.text())
 }

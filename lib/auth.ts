@@ -3,9 +3,6 @@
 const ROLE_KEY = "kawailoa_role"
 const CLIENT_ID_KEY = "kawailoa_client_id"
 
-// Admin password — only for the Kawailoa team
-const ADMIN_PASSWORD = "kaw01410"
-
 export type UserRole = "client" | "admin"
 
 export type AdminLoginResult = { role: "admin" } | { error: string }
@@ -14,9 +11,26 @@ export type ClientLoginResult =
   | { role: "client"; clientId: string; clientName: string; mustResetPassword: boolean }
   | { error: string }
 
+/**
+ * Admin login — the password is verified server-side in /api/admin-auth
+ * (never shipped in the client JS bundle) and, on success, the server sets
+ * an httpOnly signed session cookie that gates every /api/admin/* route.
+ * The localStorage flag below is only a UI convenience for routing/
+ * redirects, not the real security boundary.
+ */
 export async function loginAdmin(password: string): Promise<AdminLoginResult> {
   if (typeof window === "undefined") return { error: "Ambiente inválido" }
-  if (password !== ADMIN_PASSWORD) return { error: "Senha incorreta." }
+
+  const res = await fetch("/api/admin-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  })
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}))
+    return { error: json.error || "Senha incorreta." }
+  }
+
   localStorage.setItem(ROLE_KEY, "admin")
   localStorage.removeItem(CLIENT_ID_KEY)
   return { role: "admin" }
@@ -68,6 +82,7 @@ export function logout(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem(ROLE_KEY)
     localStorage.removeItem(CLIENT_ID_KEY)
+    fetch("/api/admin-auth", { method: "DELETE" }).catch(() => {})
   }
 }
 

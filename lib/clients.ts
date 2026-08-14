@@ -1,5 +1,3 @@
-import { supabase } from "./supabase"
-
 export interface Client {
   id: string
   companyName: string  // Razão Social
@@ -30,11 +28,6 @@ type ClientRow = {
   password_set: boolean
 }
 
-// Explicitly excludes password_hash — this file is used from client-side
-// ("use client") code, and that column must never reach the browser.
-const CLIENT_COLUMNS =
-  "id, company_name, trade_name, cnpj, contact_name, email, phone, active, registered_at, last_login_at, login_count, password_set"
-
 function rowToClient(row: ClientRow): Client {
   return {
     id: row.id,
@@ -52,105 +45,77 @@ function rowToClient(row: ClientRow): Client {
   }
 }
 
+/**
+ * All client data now goes through server-side API routes backed by the
+ * Supabase service role key — the "clients" table's RLS denies the public
+ * anon key entirely, since CNPJ/email/phone (and, indirectly, purchase
+ * history via orders) must not be dumpable by anyone holding that key.
+ */
+
 export async function getClientById(id: string): Promise<Client | null> {
-  const { data, error } = await supabase.from("clients").select(CLIENT_COLUMNS).eq("id", id).single()
-  if (error || !data) return null
-  return rowToClient(data as ClientRow)
-}
-
-export async function bulkAddClients(
-  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">>
-): Promise<{ added: number; errors: string[] }> {
-  const errors: string[] = []
-  let added = 0
-
-  // Insert in chunks of 50 to avoid request size limits
-  const CHUNK = 50
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const chunk = rows.slice(i, i + CHUNK).map((r) => ({
-      company_name: r.companyName,
-      trade_name: r.tradeName || null,
-      cnpj: r.cnpj.replace(/\D/g, "").padStart(14, "0"),
-      contact_name: r.contactName || "",
-      email: r.email || "",
-      phone: r.phone || "",
-      active: r.active,
-    }))
-    const { data, error } = await supabase
-      .from("clients")
-      .upsert(chunk, { onConflict: "cnpj", ignoreDuplicates: false })
-      .select("id")
-    if (error) {
-      errors.push(`Lote ${Math.floor(i / CHUNK) + 1}: ${error.message}`)
-    } else {
-      added += data?.length ?? chunk.length
-    }
-  }
-
-  return { added, errors }
+  const res = await fetch(`/api/client/${id}`)
+  if (!res.ok) return null
+  const { client } = await res.json()
+  return rowToClient(client as ClientRow)
 }
 
 export async function getClients(): Promise<Client[]> {
-  const { data, error } = await supabase
-    .from("clients")
-    .select(CLIENT_COLUMNS)
-    .order("registered_at", { ascending: false })
-  if (error) { console.error(error?.message ?? error); return [] }
-  return (data as ClientRow[]).map(rowToClient)
+  const res = await fetch("/api/admin/clients")
+  if (!res.ok) { console.error(await res.text()); return [] }
+  const { clients } = await res.json()
+  return (clients as ClientRow[]).map(rowToClient)
 }
 
 export async function addClient(
   data: Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">
 ): Promise<{ client: Client | null; error: string | null }> {
-  const { data: row, error } = await supabase
-    .from("clients")
-    .insert({
-      company_name: data.companyName,
-      trade_name: data.tradeName || null,
-      cnpj: data.cnpj,
-      contact_name: data.contactName,
-      email: data.email,
-      phone: data.phone,
-      active: data.active,
-    })
-    .select(CLIENT_COLUMNS)
-    .single()
-  if (error) return { client: null, error: error.message }
-  return { client: rowToClient(row as ClientRow), error: null }
-}
-
-/** Resets a client back to the default (first-access) password. */
-export async function resetClientPassword(id: string): Promise<{ error: string | null }> {
-  const { error } = await supabase
-    .from("clients")
-    .update({ password_hash: null, password_set: false })
-    .eq("id", id)
-  if (error) return { error: error.message }
-  return { error: null }
+  const res = await fetch("/api/admin/clients", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) return { client: null, error: json.error || "Erro ao cadastrar cliente" }
+  return { client: rowToClient(json.client as ClientRow), error: null }
 }
 
 export async function updateClient(
   id: string,
   data: Partial<Omit<Client, "id" | "registeredAt">>
 ): Promise<{ error: string | null }> {
-  const updates: Record<string, unknown> = {}
-  if (data.companyName  !== undefined) updates.company_name  = data.companyName
-  if (data.tradeName    !== undefined) updates.trade_name    = data.tradeName || null
-  if (data.cnpj         !== undefined) updates.cnpj          = data.cnpj
-  if (data.contactName  !== undefined) updates.contact_name  = data.contactName
-  if (data.email        !== undefined) updates.email         = data.email
-  if (data.phone        !== undefined) updates.phone         = data.phone
-  if (data.active       !== undefined) updates.active        = data.active
-  if (data.lastLoginAt  !== undefined) updates.last_login_at = data.lastLoginAt
-  if (data.loginCount   !== undefined) updates.login_count   = data.loginCount
-  const { error } = await supabase.from("clients").update(updates).eq("id", id)
-  if (error) return { error: error.message }
+  const res = await fetch(`/api/admin/clients/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) return { error: json.error || "Erro ao atualizar cliente" }
   return { error: null }
 }
 
 export async function deleteClient(id: string): Promise<void> {
-  const { error } = await supabase.from("clients").delete().eq("id", id)
-  if (error) console.error(error?.message ?? error)
+  const res = await fetch(`/api/admin/clients/${id}`, { method: "DELETE" })
+  if (!res.ok) console.error(await res.text())
+}
+
+/** Resets a client back to the default (first-access) password. */
+export async function resetClientPassword(id: string): Promise<{ error: string | null }> {
+  const res = await fetch(`/api/admin/clients/${id}/reset-password`, { method: "POST" })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) return { error: json.error || "Erro ao resetar senha" }
+  return { error: null }
+}
+
+export async function bulkAddClients(
+  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">>
+): Promise<{ added: number; errors: string[] }> {
+  const res = await fetch("/api/admin/clients/bulk", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rows }),
+  })
+  const json = await res.json().catch(() => ({ added: 0, errors: ["Erro de rede"] }))
+  return { added: json.added ?? 0, errors: json.errors ?? (json.error ? [json.error] : []) }
 }
 
 export function formatCnpj(cnpj: string): string {

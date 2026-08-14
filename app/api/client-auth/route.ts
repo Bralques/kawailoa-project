@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
 import bcrypt from "bcryptjs"
+import { getSupabaseAdmin } from "@/lib/supabase-admin"
 
 export const runtime = "nodejs"
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-const supabase = createClient(supabaseUrl, supabaseKey)
+type SupabaseAdminClient = ReturnType<typeof getSupabaseAdmin>
 
 type ClientAuthRow = {
   id: string
@@ -24,7 +22,7 @@ function defaultPassword(cnpj: string): string {
   return cnpj.slice(0, 4)
 }
 
-async function findActiveClientByCnpj(input: string): Promise<ClientAuthRow | null> {
+async function findActiveClientByCnpj(supabase: SupabaseAdminClient, input: string): Promise<ClientAuthRow | null> {
   const digits = input.replace(/\D/g, "")
   let query = supabase
     .from("clients")
@@ -53,6 +51,13 @@ async function verifyPassword(client: ClientAuthRow, password: string): Promise<
 }
 
 export async function POST(request: Request) {
+  let supabase: SupabaseAdminClient
+  try {
+    supabase = getSupabaseAdmin()
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Erro de configuração" }, { status: 500 })
+  }
+
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Corpo inválido" }, { status: 400 })
@@ -66,7 +71,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Informe CNPJ e senha" }, { status: 400 })
     }
 
-    const client = await findActiveClientByCnpj(cnpj)
+    const client = await findActiveClientByCnpj(supabase, cnpj)
     const invalid = () => NextResponse.json({ error: "CNPJ ou senha incorretos" }, { status: 401 })
     if (!client) return invalid()
 
