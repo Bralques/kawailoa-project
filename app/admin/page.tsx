@@ -618,6 +618,7 @@ export default function AdminPage() {
   const [mDescription, setMDescription] = useState("")
   const [mLink, setMLink] = useState("")
   const [mCollection, setMCollection] = useState("")
+  const [isUploadingMaterial, setIsUploadingMaterial] = useState(false)
 
   // ── Leads state ────────────────────────────────────────────────────────────
   const [leads, setLeads] = useState<Lead[]>([])
@@ -789,12 +790,12 @@ export default function AdminPage() {
   }, [])
 
   // ── Catalog handlers ───────────────────────────────────────────────────────
-  const uploadFile = async (kind: "image" | "pdf", file: File) => {
+  const uploadFile = async (kind: "image" | "pdf" | "file", file: File) => {
     const MAX = 50 * 1024 * 1024
     if (file.size > MAX) throw new Error("Arquivo muito grande (max 50MB)")
 
-    const dir = kind === "pdf" ? "pdfs" : "images"
-    const ext = file.name.includes(".") ? file.name.split(".").pop() : kind === "pdf" ? "pdf" : "jpg"
+    const dir = kind === "pdf" ? "pdfs" : kind === "image" ? "images" : "marketing"
+    const ext = file.name.includes(".") ? file.name.split(".").pop() : kind === "pdf" ? "pdf" : kind === "image" ? "jpg" : "bin"
     const base = file.name
       .replace(/\.[^/.]+$/, "")
       .normalize("NFKD")
@@ -825,6 +826,18 @@ export default function AdminPage() {
       setFileUrl(up.url); setFileName(file.name)
     } catch (err) { alert(err instanceof Error ? err.message : "Falha no upload") }
     finally { setIsUploadingCatalog(false) }
+  }
+
+  const handleMaterialFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ""
+    if (!file) return
+    setIsUploadingMaterial(true)
+    try {
+      const up = await uploadFile("file", file)
+      setMLink(up.url)
+      if (!mTitle) setMTitle(file.name.replace(/\.[^/.]+$/, ""))
+    } catch (err) { alert(err instanceof Error ? err.message : "Falha no upload") }
+    finally { setIsUploadingMaterial(false) }
   }
 
   const resetCatalogForm = () => {
@@ -1472,7 +1485,7 @@ export default function AdminPage() {
                 MARKETING TAB
             ═══════════════════════════════════════════════════════════════ */}
             <TabsContent value="marketing">
-              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Material de Marketing</h2><p className="text-sm text-muted-foreground">Adicione links de Drive, OneDrive ou Dropbox para os clientes acessarem</p></div>
+              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Material de Marketing</h2><p className="text-sm text-muted-foreground">Envie um arquivo ou cole um link de Drive, OneDrive ou Dropbox para os clientes acessarem</p></div>
               <div className="grid gap-6 lg:grid-cols-2">
                 {/* Add / Edit form */}
                 <Card className="border-border/60 shadow-sm">
@@ -1509,12 +1522,24 @@ export default function AdminPage() {
                         <Textarea value={mDescription} onChange={(e) => setMDescription(e.target.value)} placeholder="Descrição do material (opcional)" rows={2} className="resize-none" />
                       </div>
                       <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Arquivo do Material</Label>
+                        <label className={`flex flex-col items-center justify-center w-full h-20 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingMaterial ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
+                          <div className="flex flex-col items-center gap-1 text-muted-foreground">
+                            <Upload className="h-4 w-4" />
+                            <span className="text-xs font-medium">
+                              {isUploadingMaterial ? "Enviando..." : mLink ? "Arquivo enviado ✓" : "Clique para enviar um arquivo"}
+                            </span>
+                          </div>
+                          <input type="file" onChange={handleMaterialFileChange} disabled={isUploadingMaterial} className="hidden" />
+                        </label>
+                      </div>
+                      <div className="space-y-1.5">
                         <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Link do Material <span className="text-destructive">*</span></Label>
                         <div className="relative">
                           <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
                           <Input value={mLink} onChange={(e) => setMLink(e.target.value)} placeholder="https://drive.google.com/..." className="h-9 pl-9" />
                         </div>
-                        <p className="text-xs text-muted-foreground/60">Google Drive, OneDrive, Dropbox ou qualquer link</p>
+                        <p className="text-xs text-muted-foreground/60">Preenchido automaticamente ao enviar um arquivo, ou cole um link de Drive, OneDrive, Dropbox etc.</p>
                       </div>
                       <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white">
                         {editingMaterial ? <><Pencil className="mr-2 h-4 w-4" />Salvar Alterações</> : <><Plus className="mr-2 h-4 w-4" />Adicionar Material</>}
