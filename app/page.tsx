@@ -2,6 +2,16 @@ import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, ShoppingBag, Handshake } from "lucide-react"
 
+const BRAND_LOGOS = [
+  { src: "/logos/hurley-white.png", alt: "Hurley", small: true },
+  { src: "/logos/volcom-white.png", alt: "Volcom", big: true },
+  { src: "/logos/hangloose-white.png", alt: "Hang Loose" },
+  { src: "/logos/rusty-white.png", alt: "Rusty" },
+  { src: "/logos/vissla-white.png", alt: "Vissla" },
+  { src: "/logos/okdok-white.png", alt: "Okdok", big: true },
+  { src: "/logos/farmrio-white.png", alt: "Farm Rio ETC", big: true },
+]
+
 export default function ChoosePage() {
   return (
     <div className="relative min-h-screen flex flex-col md:flex-row bg-[#020617]">
@@ -58,6 +68,25 @@ export default function ChoosePage() {
             Conhecer a representação
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </span>
+        </div>
+
+        {/* Represented brands, anchored to the bottom of this panel */}
+        <div className="absolute inset-x-0 bottom-6 md:bottom-12 z-10 px-6">
+          <p className="text-center text-white/40 text-[10px] md:text-xs tracking-widest uppercase mb-3 md:mb-4">
+            Marcas que representamos
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-4 md:gap-x-10">
+            {BRAND_LOGOS.map((logo) => (
+              <Image
+                key={logo.alt}
+                src={logo.src}
+                alt={logo.alt}
+                width={120}
+                height={28}
+                className={`${logo.big ? "h-9 md:h-11" : logo.small ? "h-6 md:h-7" : "h-7 md:h-9"} w-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity`}
+              />
+            ))}
+          </div>
         </div>
       </Link>
 
