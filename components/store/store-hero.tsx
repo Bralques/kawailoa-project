@@ -20,7 +20,7 @@ const PANELS = [
 
 export function StoreHero() {
   return (
-    <section className="relative flex flex-col md:flex-row pt-16">
+    <section className="relative flex flex-col md:flex-row">
       {PANELS.map((panel) => (
         <Link
           key={panel.title}
