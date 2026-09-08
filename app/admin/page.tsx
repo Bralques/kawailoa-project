@@ -2198,21 +2198,30 @@ export default function AdminPage() {
                           const expanded = expandedTripId === trip.id
                           return (
                             <div key={trip.id} className="rounded-lg border border-border/60 bg-muted/30 overflow-hidden">
-                              <button
-                                type="button"
-                                onClick={() => setExpandedTripId(expanded ? null : trip.id)}
-                                className="w-full flex items-center justify-between gap-3 p-3 text-left hover:bg-muted/60 transition-colors"
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-sm font-medium text-[#0F172A] truncate">{trip.name}</p>
-                                  <p className="text-[11px] text-muted-foreground">
-                                    {new Date(trip.createdAt).toLocaleDateString("pt-BR")} · {trip.stops.length} cidades · {trip.totalDistanceKm} km
-                                  </p>
-                                </div>
-                                <span className={`shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${trip.status === "completed" ? "bg-green-50 text-green-700 border-green-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
-                                  {trip.status === "completed" ? "Concluída" : "Planejada"}
-                                </span>
-                              </button>
+                              <div className="w-full flex items-center gap-2 p-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedTripId(expanded ? null : trip.id)}
+                                  className="flex-1 min-w-0 flex items-center justify-between gap-3 text-left hover:opacity-70 transition-opacity"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-[#0F172A] truncate">{trip.name}</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {new Date(trip.createdAt).toLocaleDateString("pt-BR")} · {trip.stops.length} cidades · {trip.totalDistanceKm} km
+                                    </p>
+                                  </div>
+                                  <span className={`shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${trip.status === "completed" ? "bg-green-50 text-green-700 border-green-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                                    {trip.status === "completed" ? "Concluída" : "Planejada"}
+                                  </span>
+                                </button>
+                                <Button
+                                  variant="ghost" size="icon"
+                                  onClick={() => handleDeleteTrip(trip.id)}
+                                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
                               {expanded && (
                                 <div className="px-3 pb-3 space-y-3 border-t border-border/60 pt-3">
                                   {trip.polyline.length > 0 && (
@@ -2232,19 +2241,14 @@ export default function AdminPage() {
                                       {trip.visitedClientIds.length} cliente(s) marcado(s) para visita nessa viagem.
                                     </p>
                                   )}
-                                  <div className="flex gap-2">
-                                    <Button
-                                      variant="outline" size="sm"
-                                      onClick={() => handleMarkTripStatus(trip.id, trip.status === "completed" ? "planned" : "completed")}
-                                      className="h-8 text-xs"
-                                    >
-                                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                                      {trip.status === "completed" ? "Marcar como planejada" : "Marcar como concluída"}
-                                    </Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteTrip(trip.id)} className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10">
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </div>
+                                  <Button
+                                    variant="outline" size="sm"
+                                    onClick={() => handleMarkTripStatus(trip.id, trip.status === "completed" ? "planned" : "completed")}
+                                    className="h-8 text-xs"
+                                  >
+                                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                                    {trip.status === "completed" ? "Marcar como planejada" : "Marcar como concluída"}
+                                  </Button>
                                 </div>
                               )}
                             </div>
