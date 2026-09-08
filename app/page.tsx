@@ -46,7 +46,7 @@ export default function ChoosePage() {
 
         <Link
           href="/representacao"
-          className="group relative flex-1 min-h-[50vh] md:min-h-full overflow-hidden flex items-center justify-center"
+          className="group relative flex-1 min-h-[50vh] md:min-h-full overflow-hidden flex flex-col"
         >
           <div
             className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
@@ -57,26 +57,28 @@ export default function ChoosePage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/50 transition-colors duration-500 group-hover:from-black/90" />
 
-          <div className="relative z-10 text-center px-6 max-w-sm animate-fade-in">
-            <div className="h-14 w-14 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center mb-5 mx-auto">
-              <Handshake className="h-7 w-7 text-white" />
+          <div className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-6 py-4">
+            <div className="text-center max-w-sm animate-fade-in">
+              <div className="h-14 w-14 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center mb-5 mx-auto">
+                <Handshake className="h-7 w-7 text-white" />
+              </div>
+              <h2 className="text-3xl md:text-4xl font-black text-white mb-3">Kawailoa Representação</h2>
+              <p className="text-white/75 text-sm md:text-base mb-6 text-balance">
+                Conheça as marcas que representamos, catálogos e seja nosso parceiro revendedor.
+              </p>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-white border-b border-white/40 pb-1 group-hover:border-white transition-colors">
+                Conhecer a representação
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </span>
             </div>
-            <h2 className="text-3xl md:text-4xl font-black text-white mb-3">Kawailoa Representação</h2>
-            <p className="text-white/75 text-sm md:text-base mb-6 text-balance">
-              Conheça as marcas que representamos, catálogos e seja nosso parceiro revendedor.
-            </p>
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-white border-b border-white/40 pb-1 group-hover:border-white transition-colors">
-              Conhecer a representação
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </span>
           </div>
 
-          {/* Represented brands, anchored to the bottom of this panel */}
-          <div className="absolute inset-x-0 bottom-6 md:bottom-12 z-10 px-6">
+          {/* Represented brands */}
+          <div className="relative z-10 shrink-0 px-6 pb-6 md:pb-10">
             <p className="text-center text-white/40 text-[10px] md:text-xs tracking-widest uppercase mb-3 md:mb-4">
               Marcas que representamos
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-4 md:gap-x-10">
+            <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-3 md:gap-x-10">
               {BRAND_LOGOS.map((logo) => (
                 <Image
                   key={logo.alt}
