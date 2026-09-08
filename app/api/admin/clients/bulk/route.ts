@@ -11,6 +11,8 @@ type BulkRow = {
   contactName: string
   email: string
   phone: string
+  city?: string
+  state?: string
   active: boolean
 }
 
@@ -35,6 +37,8 @@ export async function POST(request: Request) {
       contact_name: r.contactName || "",
       email: r.email || "",
       phone: r.phone || "",
+      city: r.city || "",
+      state: r.state || "",
       active: r.active,
     }))
     const { data, error } = await supabase

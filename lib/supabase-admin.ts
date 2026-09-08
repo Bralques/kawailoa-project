@@ -40,4 +40,4 @@ export function getSupabaseAdminSafe() {
 
 // Explicitly excludes password_hash — never let it leave the server.
 export const CLIENT_COLUMNS =
-  "id, company_name, trade_name, cnpj, contact_name, email, phone, active, registered_at, last_login_at, login_count, password_set"
+  "id, company_name, trade_name, cnpj, contact_name, email, phone, city, state, lat, lng, active, registered_at, last_login_at, login_count, password_set"

@@ -6,6 +6,10 @@ export interface Client {
   contactName: string
   email: string
   phone: string
+  city: string
+  state: string        // UF, 2 letters
+  lat: number | null   // geocoded lazily by the trip planner, cached here
+  lng: number | null
   active: boolean
   registeredAt: string
   lastLoginAt: string | null
@@ -21,6 +25,10 @@ type ClientRow = {
   contact_name: string
   email: string
   phone: string
+  city: string | null
+  state: string | null
+  lat: number | null
+  lng: number | null
   active: boolean
   registered_at: string
   last_login_at: string | null
@@ -37,6 +45,10 @@ function rowToClient(row: ClientRow): Client {
     contactName: row.contact_name,
     email: row.email,
     phone: row.phone,
+    city: row.city ?? "",
+    state: row.state ?? "",
+    lat: row.lat,
+    lng: row.lng,
     active: row.active,
     registeredAt: row.registered_at,
     lastLoginAt: row.last_login_at,
@@ -67,7 +79,7 @@ export async function getClients(): Promise<Client[]> {
 }
 
 export async function addClient(
-  data: Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">
+  data: Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet" | "lat" | "lng">
 ): Promise<{ client: Client | null; error: string | null }> {
   const res = await fetch("/api/admin/clients", {
     method: "POST",
@@ -107,7 +119,7 @@ export async function resetClientPassword(id: string): Promise<{ error: string |
 }
 
 export async function bulkAddClients(
-  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">>
+  rows: Array<Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet" | "lat" | "lng">>
 ): Promise<{ added: number; errors: string[] }> {
   const res = await fetch("/api/admin/clients/bulk", {
     method: "POST",

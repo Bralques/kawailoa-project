@@ -17,7 +17,7 @@ import {
   Megaphone, BookOpen, Share2, Play, Palette, Link2,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
   ClipboardList, Download, Calendar, ChevronLeft, Menu, BarChart2, ArrowUpDown,
-  Inbox, Repeat, KeyRound,
+  Inbox, Repeat, KeyRound, Route, MapPin, CheckCircle2, Loader2,
 } from "lucide-react"
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
@@ -49,6 +49,10 @@ import {
 } from "@/lib/leads"
 import { supabase } from "@/lib/supabase"
 import { getOrdersByClient, addOrder, deleteOrder, type Order } from "@/lib/orders"
+import {
+  planTrip, getTrips, saveTrip, updateTrip, deleteTrip,
+  type Trip, type TripPlan, type TripStop, type NearbyClient,
+} from "@/lib/trips"
 import type { LucideIcon } from "lucide-react"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -71,6 +75,7 @@ const ADMIN_TABS = [
   { value: "marketing",   label: "Marketing",    icon: Megaphone },
   { value: "leads",       label: "Leads",        icon: Inbox },
   { value: "clientes",    label: "Clientes",     icon: Users },
+  { value: "rotas",       label: "Rotas",        icon: Route },
   { value: "pedidos",     label: "Pedidos",      icon: ClipboardList },
   { value: "faturamento", label: "Faturamento",  icon: BarChart2 },
   { value: "giro",        label: "Balanço Ophicina", icon: Repeat },
@@ -635,15 +640,32 @@ export default function AdminPage() {
   const [cContactName, setCContactName] = useState("")
   const [cEmail, setCEmail] = useState("")
   const [cPhone, setCPhone] = useState("")
+  const [cCity, setCCity] = useState("")
+  const [cState, setCState] = useState("")
   const [cActive, setCActive] = useState(true)
 
   // ── Bulk import state ─────────────────────────────────────────────────────
-  type ImportRow = Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet">
+  type ImportRow = Omit<Client, "id" | "registeredAt" | "lastLoginAt" | "loginCount" | "passwordSet" | "lat" | "lng">
   const [importRows, setImportRows] = useState<ImportRow[]>([])
   const [importFileName, setImportFileName] = useState("")
   const [importLoading, setImportLoading] = useState(false)
   const [importResult, setImportResult] = useState<{ added: number; errors: string[] } | null>(null)
   const [showImportPreview, setShowImportPreview] = useState(false)
+
+  // ── Trips (route planner) state ──────────────────────────────────────────────
+  const [trips, setTrips] = useState<Trip[]>([])
+  const [tOriginCity, setTOriginCity] = useState("")
+  const [tOriginState, setTOriginState] = useState("")
+  const [tDestinations, setTDestinations] = useState<{ city: string; state: string }[]>([{ city: "", state: "" }])
+  const [tRoundTrip, setTRoundTrip] = useState(true)
+  const [tRadiusKm, setTRadiusKm] = useState(40)
+  const [tPlan, setTPlan] = useState<TripPlan | null>(null)
+  const [tPlanning, setTPlanning] = useState(false)
+  const [tPlanError, setTPlanError] = useState<string | null>(null)
+  const [tSelectedClientIds, setTSelectedClientIds] = useState<Set<string>>(new Set())
+  const [tSavingName, setTSavingName] = useState(false)
+  const [tTripName, setTTripName] = useState("")
+  const [expandedTripId, setExpandedTripId] = useState<string | null>(null)
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = ""
@@ -702,6 +724,8 @@ export default function AdminPage() {
               contactName: colMap(row, ["contato", "responsavel", "nome contato", "contact"]),
               email: colMap(row, ["email", "e-mail", "mail"]),
               phone: colMap(row, ["telefone", "celular", "fone", "phone", "whatsapp"]),
+              city: colMap(row, ["cidade", "municipio", "município", "city"]),
+              state: colMap(row, ["uf", "estado", "state"]).slice(0, 2).toUpperCase(),
               active: true,
             } satisfies ImportRow
           })
@@ -746,18 +770,20 @@ export default function AdminPage() {
   // ── Init ───────────────────────────────────────────────────────────────────
   useEffect(() => {
     async function load() {
-      const [cats, prods, mats, cls, lds] = await Promise.all([
+      const [cats, prods, mats, cls, lds, trps] = await Promise.all([
         getCatalogs(),
         getProducts(),
         getMarketingMaterials(),
         getClients(),
         getLeads(),
+        getTrips(),
       ])
       setCatalogs(cats)
       setProducts(prods)
       setMaterials(mats)
       setClients(cls)
       setLeads(lds)
+      setTrips(trps)
 
       // Load persisted faturamento data
       const { data: fatFile } = await supabase.storage.from("uploads").download("faturamento/data.json")
@@ -986,12 +1012,13 @@ export default function AdminPage() {
   // ── Client handlers ────────────────────────────────────────────────────────
   const resetClientForm = () => {
     setCCompanyName(""); setCTradeName(""); setCCnpj(""); setCContactName(""); setCEmail(""); setCPhone("")
-    setCActive(true); setEditingClient(null); setShowClientForm(false)
+    setCCity(""); setCState(""); setCActive(true); setEditingClient(null); setShowClientForm(false)
   }
 
   const loadClientForEdit = (client: Client) => {
     setCCompanyName(client.companyName); setCTradeName(client.tradeName); setCCnpj(formatCnpj(client.cnpj))
     setCContactName(client.contactName); setCEmail(client.email); setCPhone(client.phone)
+    setCCity(client.city); setCState(client.state)
     setCActive(client.active); setEditingClient(client); setShowClientForm(true)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
@@ -1000,7 +1027,7 @@ export default function AdminPage() {
     e.preventDefault()
     const digits = cCnpj.replace(/\D/g, "")
     if (!cCompanyName || digits.length < 8) { alert("Razão Social e CNPJ são obrigatórios (mínimo 8 dígitos)"); return }
-    const payload = { companyName: cCompanyName, tradeName: cTradeName, cnpj: digits.padStart(14, "0"), contactName: cContactName, email: cEmail, phone: cPhone, active: cActive }
+    const payload = { companyName: cCompanyName, tradeName: cTradeName, cnpj: digits.padStart(14, "0"), contactName: cContactName, email: cEmail, phone: cPhone, city: cCity, state: cState.slice(0, 2).toUpperCase(), active: cActive }
     if (editingClient) {
       const { error } = await updateClient(editingClient.id, payload)
       if (error) { alert(`Erro ao atualizar cliente: ${error}`); return }
@@ -1047,6 +1074,84 @@ export default function AdminPage() {
   const loginsThisMonth = clients.filter((c) => c.lastLoginAt && new Date(c.lastLoginAt) >= thisMonthStart).length
 
   const catalogsByBrand = BRANDS.map((brand) => ({ brand, items: catalogs.filter((c) => c.brand === brand) }))
+
+  // ── Trips (route planner) handlers ───────────────────────────────────────────
+  const resetTripPlanner = () => {
+    setTOriginCity(""); setTOriginState(""); setTDestinations([{ city: "", state: "" }])
+    setTRoundTrip(true); setTRadiusKm(40); setTPlan(null); setTPlanError(null)
+    setTSelectedClientIds(new Set()); setTTripName("")
+  }
+
+  const handleAddDestinationRow = () => setTDestinations((rows) => [...rows, { city: "", state: "" }])
+  const handleRemoveDestinationRow = (index: number) =>
+    setTDestinations((rows) => rows.filter((_, i) => i !== index))
+  const handleDestinationChange = (index: number, field: "city" | "state", value: string) =>
+    setTDestinations((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, [field]: field === "state" ? value.slice(0, 2).toUpperCase() : value } : row))
+    )
+
+  const handlePlanTrip = async () => {
+    const destinations = tDestinations.filter((d) => d.city.trim() && d.state.trim())
+    if (!tOriginCity.trim() || !tOriginState.trim() || destinations.length === 0) {
+      alert("Informe a cidade/UF de origem e ao menos um destino")
+      return
+    }
+    setTPlanning(true); setTPlanError(null); setTPlan(null); setTSelectedClientIds(new Set())
+    const { plan, error } = await planTrip({
+      originCity: tOriginCity.trim(),
+      originState: tOriginState.trim(),
+      destinations: destinations.map((d) => ({ city: d.city.trim(), state: d.state.trim() })),
+      roundTrip: tRoundTrip,
+      radiusKm: tRadiusKm,
+    })
+    setTPlanning(false)
+    if (error) { setTPlanError(error); return }
+    setTPlan(plan)
+    setTTripName(`${tOriginCity} → ${destinations.map((d) => d.city).join(", ")}`)
+  }
+
+  const toggleSelectedClient = (id: string) => {
+    setTSelectedClientIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id); else next.add(id)
+      return next
+    })
+  }
+
+  const handleSaveTrip = async () => {
+    if (!tPlan) return
+    if (!tTripName.trim()) { alert("Dê um nome para a viagem"); return }
+    setTSavingName(true)
+    const { error } = await saveTrip({
+      name: tTripName.trim(),
+      originCity: tOriginCity.trim(),
+      originState: tOriginState.trim(),
+      roundTrip: tRoundTrip,
+      stops: tPlan.stops,
+      totalDistanceKm: tPlan.totalDistanceKm,
+      totalDurationMin: tPlan.totalDurationMin,
+      visitedClientIds: Array.from(tSelectedClientIds),
+    })
+    setTSavingName(false)
+    if (error) { alert(`Erro ao salvar viagem: ${error}`); return }
+    setTrips(await getTrips())
+    resetTripPlanner()
+    alert("Viagem salva!")
+  }
+
+  const handleMarkTripStatus = async (id: string, status: "planned" | "completed") => {
+    await updateTrip(id, { status }); setTrips(await getTrips())
+  }
+
+  const handleDeleteTrip = async (id: string) => {
+    if (confirm("Remover esta viagem do histórico?")) { await deleteTrip(id); setTrips(await getTrips()) }
+  }
+
+  const formatDuration = (minutes: number) => {
+    const h = Math.floor(minutes / 60)
+    const m = Math.round(minutes % 60)
+    return h > 0 ? `${h}h${m > 0 ? ` ${m}min` : ""}` : `${m}min`
+  }
 
   // ── Orders handlers ────────────────────────────────────────────────────────
   const selectOrderClient = async (client: Client) => {
@@ -1730,6 +1835,15 @@ export default function AdminPage() {
                           <Input value={cPhone} onChange={(e) => setCPhone(e.target.value)} placeholder="(00) 00000-0000" className="h-9" />
                         </div>
                         <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cidade</Label>
+                          <Input value={cCity} onChange={(e) => setCCity(e.target.value)} placeholder="Ex: Campinas" className="h-9" />
+                          <p className="text-[10px] text-muted-foreground/60">Usado no planejador de rotas para sugerir visitas.</p>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">UF</Label>
+                          <Input value={cState} onChange={(e) => setCState(e.target.value.slice(0, 2).toUpperCase())} placeholder="SP" maxLength={2} className="h-9 uppercase" />
+                        </div>
+                        <div className="space-y-1.5">
                           <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</Label>
                           <div className="flex items-center gap-3 h-9">
                             <Switch checked={cActive} onCheckedChange={setCActive} />
@@ -1877,6 +1991,7 @@ export default function AdminPage() {
                           <span className="font-mono">{formatCnpj(client.cnpj)}</span>
                           {client.contactName && <><span>·</span><span>{client.contactName}</span></>}
                           {client.email && <><span>·</span><span>{client.email}</span></>}
+                          {client.city && <><span>·</span><span>{client.city}{client.state && `/${client.state}`}</span></>}
                           <span>·</span>
                           <span>{client.loginCount} acesso{client.loginCount !== 1 ? "s" : ""}</span>
                           {client.lastLoginAt && <><span>·</span><span>Último: {new Date(client.lastLoginAt).toLocaleDateString("pt-BR")}</span></>}
@@ -1899,6 +2014,241 @@ export default function AdminPage() {
                   ))}
                 </div>
               )}
+            </TabsContent>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                ROTAS TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="rotas">
+              <div className="mb-6">
+                <h2 className="text-xl font-bold text-[#0F172A]">Planejador de Rotas</h2>
+                <p className="text-sm text-muted-foreground">
+                  Informe a origem e as cidades que precisa visitar — calculamos a melhor ordem pelo Google Maps
+                  e sugerimos clientes próximos da rota.
+                </p>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-2">
+                {/* Planner form + result */}
+                <div className="space-y-6">
+                  <Card className="border-border/60 shadow-sm">
+                    <CardHeader className="pb-3 pt-5 px-5">
+                      <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                        <Route className="h-4 w-4" />Nova Viagem
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="px-5 pb-5 space-y-4">
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="col-span-2 space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Origem <span className="text-destructive">*</span></Label>
+                          <Input value={tOriginCity} onChange={(e) => setTOriginCity(e.target.value)} placeholder="Ex: Indaiatuba" className="h-9" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">UF</Label>
+                          <Input value={tOriginState} onChange={(e) => setTOriginState(e.target.value.slice(0, 2).toUpperCase())} placeholder="SP" maxLength={2} className="h-9 uppercase" />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Destinos <span className="text-destructive">*</span></Label>
+                        {tDestinations.map((dest, i) => (
+                          <div key={i} className="grid grid-cols-3 gap-3">
+                            <Input
+                              value={dest.city}
+                              onChange={(e) => handleDestinationChange(i, "city", e.target.value)}
+                              placeholder={`Ex: Campinas`}
+                              className="h-9 col-span-2"
+                            />
+                            <div className="flex gap-2">
+                              <Input
+                                value={dest.state}
+                                onChange={(e) => handleDestinationChange(i, "state", e.target.value)}
+                                placeholder="SP"
+                                maxLength={2}
+                                className="h-9 uppercase"
+                              />
+                              {tDestinations.length > 1 && (
+                                <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveDestinationRow(i)} className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive">
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        <Button type="button" variant="outline" size="sm" onClick={handleAddDestinationRow} className="mt-1">
+                          <Plus className="mr-1.5 h-3.5 w-3.5" />Adicionar cidade
+                        </Button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center gap-2.5">
+                          <Switch checked={tRoundTrip} onCheckedChange={setTRoundTrip} />
+                          <span className="text-sm text-muted-foreground">Retornar para a origem</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Label className="text-xs text-muted-foreground whitespace-nowrap">Raio de busca</Label>
+                          <Input
+                            type="number"
+                            min={5}
+                            max={200}
+                            value={tRadiusKm}
+                            onChange={(e) => setTRadiusKm(Number(e.target.value) || 40)}
+                            className="h-8 w-16 text-xs"
+                          />
+                          <span className="text-xs text-muted-foreground">km</span>
+                        </div>
+                      </div>
+
+                      {tPlanError && (
+                        <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">{tPlanError}</p>
+                      )}
+
+                      <Button onClick={handlePlanTrip} disabled={tPlanning} className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white">
+                        {tPlanning ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Calculando rota...</> : <><Route className="mr-2 h-4 w-4" />Calcular melhor rota</>}
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  {tPlan && (
+                    <Card className="border-border/60 shadow-sm">
+                      <CardHeader className="pb-3 pt-5 px-5">
+                        <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                          <MapPin className="h-4 w-4" />Roteiro Calculado
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          {tPlan.totalDistanceKm} km · aprox. {formatDuration(tPlan.totalDurationMin)} de estrada
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="px-5 pb-5 space-y-5">
+                        <ol className="space-y-2">
+                          {tPlan.stops.map((stop, i) => (
+                            <li key={i} className="flex items-start gap-3">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-[11px] font-bold">{i + 1}</span>
+                              <div className="flex-1">
+                                <p className="text-sm font-medium text-[#0F172A]">{stop.city}{stop.state && `/${stop.state}`}</p>
+                                {stop.legDistanceKm != null && (
+                                  <p className="text-[11px] text-muted-foreground">+{stop.legDistanceKm} km · {formatDuration(stop.legDurationMin ?? 0)}</p>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+
+                        {tPlan.nearbyClients.length > 0 ? (
+                          <div className="space-y-2 pt-2 border-t border-border/60">
+                            <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                              Clientes na rota ({tPlan.nearbyClients.length})
+                            </Label>
+                            <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                              {tPlan.nearbyClients.map((nc) => (
+                                <label key={nc.id} className="flex items-center gap-2.5 p-2 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 cursor-pointer transition-colors">
+                                  <input
+                                    type="checkbox"
+                                    checked={tSelectedClientIds.has(nc.id)}
+                                    onChange={() => toggleSelectedClient(nc.id)}
+                                    className="h-4 w-4 rounded border-border"
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-[#0F172A] truncate">{nc.tradeName || nc.companyName}</p>
+                                    <p className="text-[11px] text-muted-foreground">{nc.city}{nc.state && `/${nc.state}`}</p>
+                                  </div>
+                                  <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${nc.matchType === "exact" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
+                                    {nc.matchType === "exact" ? "na cidade" : `${nc.distanceKm} km`}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground/60 italic pt-2 border-t border-border/60">
+                            Nenhum cliente com cidade cadastrada perto dessa rota ainda.
+                          </p>
+                        )}
+
+                        <div className="flex gap-2 pt-2 border-t border-border/60">
+                          <Input value={tTripName} onChange={(e) => setTTripName(e.target.value)} placeholder="Nome da viagem" className="h-9" />
+                          <Button onClick={handleSaveTrip} disabled={tSavingName} className="shrink-0 bg-[#0F172A] hover:bg-[#1E293B] text-white">
+                            {tSavingName ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar viagem"}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+
+                {/* Trip history */}
+                <Card className="border-border/60 shadow-sm">
+                  <CardHeader className="pb-3 pt-5 px-5">
+                    <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
+                      <ClipboardList className="h-4 w-4" />Histórico de Viagens ({trips.length})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="px-5 pb-5">
+                    {trips.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Route className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                        <p className="text-sm">Nenhuma viagem salva ainda</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {trips.map((trip) => {
+                          const expanded = expandedTripId === trip.id
+                          return (
+                            <div key={trip.id} className="rounded-lg border border-border/60 bg-muted/30 overflow-hidden">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedTripId(expanded ? null : trip.id)}
+                                className="w-full flex items-center justify-between gap-3 p-3 text-left hover:bg-muted/60 transition-colors"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-[#0F172A] truncate">{trip.name}</p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {new Date(trip.createdAt).toLocaleDateString("pt-BR")} · {trip.stops.length} cidades · {trip.totalDistanceKm} km
+                                  </p>
+                                </div>
+                                <span className={`shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${trip.status === "completed" ? "bg-green-50 text-green-700 border-green-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                                  {trip.status === "completed" ? "Concluída" : "Planejada"}
+                                </span>
+                              </button>
+                              {expanded && (
+                                <div className="px-3 pb-3 space-y-3 border-t border-border/60 pt-3">
+                                  <ol className="space-y-1.5">
+                                    {trip.stops.map((stop, i) => (
+                                      <li key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-[10px] font-bold">{i + 1}</span>
+                                        <span className="text-[#0F172A] font-medium">{stop.city}{stop.state && `/${stop.state}`}</span>
+                                        {stop.legDistanceKm != null && <span>· +{stop.legDistanceKm} km</span>}
+                                      </li>
+                                    ))}
+                                  </ol>
+                                  {trip.visitedClientIds.length > 0 && (
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {trip.visitedClientIds.length} cliente(s) marcado(s) para visita nessa viagem.
+                                    </p>
+                                  )}
+                                  <div className="flex gap-2">
+                                    <Button
+                                      variant="outline" size="sm"
+                                      onClick={() => handleMarkTripStatus(trip.id, trip.status === "completed" ? "planned" : "completed")}
+                                      className="h-8 text-xs"
+                                    >
+                                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                                      {trip.status === "completed" ? "Marcar como planejada" : "Marcar como concluída"}
+                                    </Button>
+                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteTrip(trip.id)} className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10">
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </TabsContent>
 
             {/* ═══════════════════════════════════════════════════════════════

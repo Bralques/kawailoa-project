@@ -19,6 +19,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (body.email !== undefined) updates.email = body.email
   if (body.phone !== undefined) updates.phone = body.phone
   if (body.active !== undefined) updates.active = body.active
+  // Changing the city invalidates any cached geocode — the trip planner
+  // will lazily re-geocode and re-cache lat/lng the next time it's needed.
+  if (body.city !== undefined || body.state !== undefined) {
+    if (body.city !== undefined) updates.city = body.city
+    if (body.state !== undefined) updates.state = body.state
+    updates.lat = null
+    updates.lng = null
+  }
 
   const supabase = getSupabaseAdminSafe()
   if (supabase instanceof NextResponse) return supabase

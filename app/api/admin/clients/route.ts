@@ -34,6 +34,8 @@ export async function POST(request: Request) {
       contact_name: body.contactName,
       email: body.email,
       phone: body.phone,
+      city: body.city || "",
+      state: body.state || "",
       active: body.active,
     })
     .select(CLIENT_COLUMNS)
