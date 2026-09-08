@@ -27,6 +27,8 @@ export async function geocodeCity(city: string, state: string): Promise<LatLng |
 export interface DirectionsLeg {
   distanceMeters: number
   durationSeconds: number
+  startLocation: LatLng
+  endLocation: LatLng
 }
 
 export interface DirectionsResult {
@@ -55,9 +57,16 @@ export async function getOptimizedRoute(
     throw new Error(`Não foi possível calcular a rota (${data.status})${detail}`)
   }
   const route = data.routes[0]
-  const legs: DirectionsLeg[] = route.legs.map((leg: { distance: { value: number }; duration: { value: number } }) => ({
+  const legs: DirectionsLeg[] = route.legs.map((leg: {
+    distance: { value: number }
+    duration: { value: number }
+    start_location: LatLng
+    end_location: LatLng
+  }) => ({
     distanceMeters: leg.distance.value,
     durationSeconds: leg.duration.value,
+    startLocation: leg.start_location,
+    endLocation: leg.end_location,
   }))
   return {
     waypointOrder: route.waypoint_order ?? [],

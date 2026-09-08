@@ -53,6 +53,7 @@ import {
   planTrip, getTrips, saveTrip, updateTrip, deleteTrip,
   type Trip, type TripPlan, type TripStop, type NearbyClient,
 } from "@/lib/trips"
+import { TripRouteMap } from "@/components/admin/trip-route-map"
 import type { LucideIcon } from "lucide-react"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -1128,6 +1129,7 @@ export default function AdminPage() {
       originState: tOriginState.trim(),
       roundTrip: tRoundTrip,
       stops: tPlan.stops,
+      polyline: tPlan.polyline,
       totalDistanceKm: tPlan.totalDistanceKm,
       totalDurationMin: tPlan.totalDurationMin,
       visitedClientIds: Array.from(tSelectedClientIds),
@@ -2120,6 +2122,7 @@ export default function AdminPage() {
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="px-5 pb-5 space-y-5">
+                        <TripRouteMap stops={tPlan.stops} polyline={tPlan.polyline} />
                         <ol className="space-y-2">
                           {tPlan.stops.map((stop, i) => (
                             <li key={i} className="flex items-start gap-3">
@@ -2212,6 +2215,9 @@ export default function AdminPage() {
                               </button>
                               {expanded && (
                                 <div className="px-3 pb-3 space-y-3 border-t border-border/60 pt-3">
+                                  {trip.polyline.length > 0 && (
+                                    <TripRouteMap stops={trip.stops} polyline={trip.polyline} className="h-56" />
+                                  )}
                                   <ol className="space-y-1.5">
                                     {trip.stops.map((stop, i) => (
                                       <li key={i} className="flex items-center gap-2 text-xs text-muted-foreground">

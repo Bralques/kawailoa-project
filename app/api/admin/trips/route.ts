@@ -32,6 +32,7 @@ export async function POST(request: Request) {
       origin_state: body.originState || "",
       round_trip: body.roundTrip ?? true,
       stops: body.stops,
+      polyline: body.polyline ?? [],
       total_distance_km: body.totalDistanceKm ?? 0,
       total_duration_min: body.totalDurationMin ?? 0,
       visited_client_ids: body.visitedClientIds ?? [],

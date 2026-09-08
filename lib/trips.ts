@@ -1,6 +1,13 @@
+export interface LatLng {
+  lat: number
+  lng: number
+}
+
 export interface TripStop {
   city: string
   state: string
+  lat: number
+  lng: number
   /** Distance/duration for the leg arriving at this stop (null for the origin). */
   legDistanceKm: number | null
   legDurationMin: number | null
@@ -18,6 +25,7 @@ export interface NearbyClient {
 
 export interface TripPlan {
   stops: TripStop[]
+  polyline: LatLng[]
   totalDistanceKm: number
   totalDurationMin: number
   nearbyClients: NearbyClient[]
@@ -32,6 +40,7 @@ export interface Trip {
   originState: string
   roundTrip: boolean
   stops: TripStop[]
+  polyline: LatLng[]
   totalDistanceKm: number
   totalDurationMin: number
   visitedClientIds: string[]
@@ -47,6 +56,7 @@ type TripRow = {
   origin_state: string
   round_trip: boolean
   stops: TripStop[]
+  polyline: LatLng[] | null
   total_distance_km: number
   total_duration_min: number
   visited_client_ids: string[]
@@ -63,6 +73,7 @@ function rowToTrip(row: TripRow): Trip {
     originState: row.origin_state,
     roundTrip: row.round_trip,
     stops: row.stops,
+    polyline: row.polyline ?? [],
     totalDistanceKm: row.total_distance_km,
     totalDurationMin: row.total_duration_min,
     visitedClientIds: row.visited_client_ids ?? [],
@@ -102,6 +113,7 @@ export async function saveTrip(data: {
   originState: string
   roundTrip: boolean
   stops: TripStop[]
+  polyline: LatLng[]
   totalDistanceKm: number
   totalDurationMin: number
   visitedClientIds: string[]

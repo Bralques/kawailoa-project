@@ -47,10 +47,19 @@ export async function POST(request: Request) {
   const orderedDestinations = roundTrip ? orderedWaypoints : [...orderedWaypoints, destinations[destinations.length - 1]]
 
   const stops = [
-    { city: origin.city, state: origin.state, legDistanceKm: null as number | null, legDurationMin: null as number | null },
+    {
+      city: origin.city,
+      state: origin.state,
+      lat: route.legs[0].startLocation.lat,
+      lng: route.legs[0].startLocation.lng,
+      legDistanceKm: null as number | null,
+      legDurationMin: null as number | null,
+    },
     ...orderedDestinations.map((d, i) => ({
       city: d.city,
       state: d.state,
+      lat: route.legs[i].endLocation.lat,
+      lng: route.legs[i].endLocation.lng,
       legDistanceKm: Math.round(route.legs[i].distanceMeters / 100) / 10,
       legDurationMin: Math.round(route.legs[i].durationSeconds / 60),
     })),
@@ -60,6 +69,8 @@ export async function POST(request: Request) {
     stops.push({
       city: origin.city,
       state: origin.state,
+      lat: lastLeg.endLocation.lat,
+      lng: lastLeg.endLocation.lng,
       legDistanceKm: Math.round(lastLeg.distanceMeters / 100) / 10,
       legDurationMin: Math.round(lastLeg.durationSeconds / 60),
     })
@@ -118,6 +129,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     plan: {
       stops,
+      polyline,
       totalDistanceKm: Math.round(route.totalDistanceMeters / 100) / 10,
       totalDurationMin: Math.round(route.totalDurationSeconds / 60),
       nearbyClients,
