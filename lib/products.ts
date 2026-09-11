@@ -40,6 +40,8 @@ export const CATEGORIES = [
   "Acessorios",
   "Moda Feminina",
   "Juvenil",
+  "Moletom",
+  "Manga Longa",
   "Infantil",
 ] as const
 
