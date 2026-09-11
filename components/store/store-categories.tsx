@@ -8,6 +8,8 @@ const CATEGORY_TILES = [
   { name: "Acessorios", image: "https://images.unsplash.com/photo-1611085583191-a3b181a88401?q=80&w=800" },
   { name: "Moda Feminina", image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=800" },
   { name: "Juvenil", image: "https://images.unsplash.com/photo-1523398002811-999ca8dec234?q=80&w=800" },
+  { name: "Moletom", image: "https://images.unsplash.com/photo-1516826957135-700dedea698c?q=80&w=800" },
+  { name: "Manga Longa", image: "https://images.unsplash.com/photo-1614975059251-992f11792b9f?q=80&w=800" },
   { name: "Infantil", image: "https://images.unsplash.com/photo-1503919545889-aef636e10ad4?q=80&w=800" },
 ]
 
