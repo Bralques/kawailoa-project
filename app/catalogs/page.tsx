@@ -61,6 +61,14 @@ const BRAND_CARDS = [
     dot: "bg-violet-400",
     label: "OKD",
   },
+  {
+    name: "Times",
+    slug: "times",
+    description: "Materiais oficiais dos clubes parceiros.",
+    banner: "from-amber-600 via-amber-700 to-amber-950",
+    dot: "bg-amber-400",
+    label: "TIMES",
+  },
 ] as const
 
 export default function CatalogsPage() {

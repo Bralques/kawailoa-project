@@ -15,6 +15,7 @@ const BRAND_THEMES: Record<string, { banner: string; accent: string; label: stri
   rusty: { banner: "from-orange-600 via-orange-700 to-orange-950", accent: "text-orange-400", label: "RST" },
   vissla: { banner: "from-emerald-600 via-emerald-700 to-emerald-950", accent: "text-emerald-400", label: "VSL" },
   okdok: { banner: "from-violet-600 via-violet-700 to-violet-950", accent: "text-violet-400", label: "OKD" },
+  times: { banner: "from-amber-600 via-amber-700 to-amber-950", accent: "text-amber-400", label: "TIMES" },
 }
 
 const DEFAULT_THEME = { banner: "from-slate-600 to-slate-900", accent: "text-slate-300", label: "KWL" }

@@ -24,13 +24,20 @@ export const BRANDS = ["Volcom", "Hang Loose", "Hurley", "Rusty", "Vissla", "Okd
 
 /**
  * Kawai Sports brands (licensed club merchandise). Scoped to the store only —
- * not part of BRANDS, so they stay out of the reseller form, catalogs and
- * marketing tabs, which are specific to the surf/street representação business.
+ * not part of BRANDS, so they stay out of the reseller form, which is
+ * specific to the surf/street representação business.
  */
 export const SPORTS_BRANDS = ["São Paulo", "Santos", "Corinthians"] as const
 
 /** Every brand sold in the Kawailoa Store (surf/street + Kawai Sports). */
 export const STORE_BRANDS = [...BRANDS, ...SPORTS_BRANDS] as const
+
+/**
+ * BRANDS plus a single grouped "Times" entry, for catalogs and marketing
+ * materials only — those cover official club merchandise as one bucket
+ * rather than splitting it per club like the store's product filters do.
+ */
+export const CATALOG_MARKETING_BRANDS = [...BRANDS, "Times"] as const
 
 export const CATEGORIES = [
   "Camisetas",

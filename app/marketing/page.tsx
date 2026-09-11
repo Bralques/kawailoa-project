@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { logout, getRole } from "@/lib/auth"
 import { getMarketingMaterials, MATERIAL_TYPES, type MarketingMaterial } from "@/lib/marketing"
-import { BRANDS } from "@/lib/products"
+import { CATALOG_MARKETING_BRANDS } from "@/lib/products"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useEffect, useState, useMemo } from "react"
@@ -120,7 +120,7 @@ export default function MarketingPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todas as marcas</SelectItem>
-                  {BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+                  {CATALOG_MARKETING_BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
                 </SelectContent>
               </Select>
 

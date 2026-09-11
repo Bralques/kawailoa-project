@@ -29,7 +29,7 @@ import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { logout } from "@/lib/auth"
 import {
-  BRANDS, STORE_BRANDS, CATEGORIES, getProducts, addProduct, deleteProduct,
+  BRANDS, STORE_BRANDS, CATALOG_MARKETING_BRANDS, CATEGORIES, getProducts, addProduct, deleteProduct,
   updateProduct, formatPrice, type Product, type ProductVariation,
 } from "@/lib/products"
 import {
@@ -996,7 +996,7 @@ export default function AdminPage() {
     if (confirm("Remover este material?")) { await deleteMaterial(id); setMaterials(await getMarketingMaterials()) }
   }
 
-  const materialsByBrand = BRANDS.map((brand) => ({ brand, items: materials.filter((m) => m.brand === brand) }))
+  const materialsByBrand = CATALOG_MARKETING_BRANDS.map((brand) => ({ brand, items: materials.filter((m) => m.brand === brand) }))
 
   // ── Leads handlers ─────────────────────────────────────────────────────────
   const handleLeadStatusChange = async (id: string, status: LeadStatus) => {
@@ -1074,7 +1074,7 @@ export default function AdminPage() {
   const thisMonthStart  = new Date(); thisMonthStart.setDate(1); thisMonthStart.setHours(0, 0, 0, 0)
   const loginsThisMonth = clients.filter((c) => c.lastLoginAt && new Date(c.lastLoginAt) >= thisMonthStart).length
 
-  const catalogsByBrand = BRANDS.map((brand) => ({ brand, items: catalogs.filter((c) => c.brand === brand) }))
+  const catalogsByBrand = CATALOG_MARKETING_BRANDS.map((brand) => ({ brand, items: catalogs.filter((c) => c.brand === brand) }))
 
   // ── Trips (route planner) handlers ───────────────────────────────────────────
   const resetTripPlanner = () => {
@@ -1533,7 +1533,7 @@ export default function AdminPage() {
                   </CardHeader>
                   <CardContent className="px-5 pb-5">
                     <form onSubmit={handleAddCatalog} className="space-y-4">
-                      <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label><Select value={selectedBrand} onValueChange={setSelectedBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione a marca" /></SelectTrigger><SelectContent>{BRANDS.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select></div>
+                      <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label><Select value={selectedBrand} onValueChange={setSelectedBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione a marca" /></SelectTrigger><SelectContent>{CATALOG_MARKETING_BRANDS.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select></div>
                       <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Título <span className="text-destructive">*</span></Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex: Coleção Verão 2025" className="h-9" /></div>
                       <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição</Label><Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição (opcional)" rows={2} className="resize-none" /></div>
                       <div className="space-y-1.5"><Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nome do Arquivo <span className="text-destructive">*</span></Label><Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="Ex: catalogo-verao-2025.pdf" className="h-9" /></div>
@@ -1609,7 +1609,7 @@ export default function AdminPage() {
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                           <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label>
-                          <Select value={mBrand} onValueChange={setMBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
+                          <Select value={mBrand} onValueChange={setMBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{CATALOG_MARKETING_BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Tipo <span className="text-destructive">*</span></Label>
