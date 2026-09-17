@@ -24,6 +24,7 @@ export function ResellerFormSection() {
     instagram: "",
     email: "",
     phone: "",
+    contactName: "",
     interestedBrands: [] as string[],
   })
 
@@ -56,6 +57,7 @@ export function ResellerFormSection() {
       !formData.instagram ||
       !formData.email ||
       !formData.phone ||
+      !formData.contactName ||
       formData.interestedBrands.length === 0
     ) {
       toast({
@@ -81,6 +83,7 @@ export function ResellerFormSection() {
             city: formData.city,
             currentBrands: formData.currentBrands,
             instagram: formData.instagram,
+            contactName: formData.contactName,
             interestedBrands: formData.interestedBrands,
           },
         }),
@@ -100,6 +103,7 @@ export function ResellerFormSection() {
         instagram: "",
         email: "",
         phone: "",
+        contactName: "",
         interestedBrands: [],
       })
     } catch {
@@ -236,7 +240,7 @@ export function ResellerFormSection() {
                 <div className="border-t pt-8 space-y-8">
                   <h3 className="text-2xl font-bold">Informações de Contato</h3>
 
-                  <div className="grid md:grid-cols-2 gap-8">
+                  <div className="grid md:grid-cols-3 gap-8">
                     <div className="space-y-3">
                       <Label htmlFor="email" className="text-base">
                         Email *
@@ -262,6 +266,21 @@ export function ResellerFormSection() {
                         placeholder="(00) 00000-0000"
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        required
+                        className="h-14 text-base"
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      <Label htmlFor="contactName" className="text-base">
+                        Nome *
+                      </Label>
+                      <Input
+                        id="contactName"
+                        type="text"
+                        placeholder="Nome do responsável"
+                        value={formData.contactName}
+                        onChange={(e) => setFormData({ ...formData, contactName: e.target.value })}
                         required
                         className="h-14 text-base"
                       />

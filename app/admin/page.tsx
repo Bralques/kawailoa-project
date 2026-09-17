@@ -1755,6 +1755,7 @@ export default function AdminPage() {
                         {lead.message && <p><span className="font-medium text-foreground/70">Mensagem:</span> {lead.message}</p>}
                         {lead.type === "revendedor" && (
                           <>
+                            {!!lead.data.contactName && <p><span className="font-medium text-foreground/70">Nome do responsável:</span> {String(lead.data.contactName)}</p>}
                             {!!lead.data.cnpj && <p><span className="font-medium text-foreground/70">CNPJ:</span> {String(lead.data.cnpj)}</p>}
                             {!!lead.data.city && <p><span className="font-medium text-foreground/70">Cidade:</span> {String(lead.data.city)}</p>}
                             {!!lead.data.currentBrands && <p><span className="font-medium text-foreground/70">Marcas atuais:</span> {String(lead.data.currentBrands)}</p>}
