@@ -7,30 +7,19 @@ import { ArrowLeft, FileText, ExternalLink, BookOpen } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState, use } from "react"
 import { getCatalogsByBrand, type CatalogItem } from "@/lib/catalogs"
-
-const BRAND_THEMES: Record<string, { banner: string; accent: string; label: string }> = {
-  volcom: { banner: "from-red-700 via-red-800 to-red-950", accent: "text-red-400", label: "VOL" },
-  "hang-loose": { banner: "from-sky-600 via-sky-700 to-blue-900", accent: "text-sky-400", label: "HL" },
-  hurley: { banner: "from-cyan-600 via-cyan-700 to-slate-800", accent: "text-cyan-400", label: "HUR" },
-  rusty: { banner: "from-orange-600 via-orange-700 to-orange-950", accent: "text-orange-400", label: "RST" },
-  vissla: { banner: "from-emerald-600 via-emerald-700 to-emerald-950", accent: "text-emerald-400", label: "VSL" },
-  okdok: { banner: "from-violet-600 via-violet-700 to-violet-950", accent: "text-violet-400", label: "OKD" },
-  times: { banner: "from-amber-600 via-amber-700 to-amber-950", accent: "text-amber-400", label: "TIMES" },
-}
-
-const DEFAULT_THEME = { banner: "from-slate-600 to-slate-900", accent: "text-slate-300", label: "KWL" }
+import { getBrandTheme, DEFAULT_BRAND_THEME } from "@/lib/brand-themes"
+import { BrandBackdrop, BrandLogo } from "@/components/brand-banner"
 
 export default function BrandCatalogPage({ params }: { params: Promise<{ brand: string }> }) {
   const resolvedParams = use(params)
   const brand = resolvedParams.brand
   const [catalogs, setCatalogs] = useState<CatalogItem[]>([])
 
-  const brandName = brand
+  const theme = getBrandTheme(brand) ?? DEFAULT_BRAND_THEME
+  const brandName = getBrandTheme(brand)?.name ?? brand
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ")
-
-  const theme = BRAND_THEMES[brand] ?? DEFAULT_THEME
 
   useEffect(() => {
     getCatalogsByBrand(brandName).then(setCatalogs)
@@ -41,12 +30,7 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
       <div className="min-h-screen bg-[#F8F9FA]">
 
         {/* Brand header */}
-        <div className={`bg-linear-to-br ${theme.banner} relative overflow-hidden`}>
-          {/* Decorative label */}
-          <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8rem] font-black text-white/8 select-none pointer-events-none leading-none tracking-tighter hidden md:block">
-            {theme.label}
-          </span>
-
+        <BrandBackdrop brand={theme} watermark="lg">
           <div className="container px-4 md:px-6 py-8 md:py-10 relative z-10">
             <Button variant="ghost" size="sm" asChild className="text-white/80 hover:text-white hover:bg-white/10 mb-5 -ml-1">
               <Link href="/catalogs">
@@ -56,7 +40,11 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
             </Button>
 
             <div className="space-y-1.5">
-              <Image src="/logo-white.png" alt="Kawailoa" width={110} height={40} className="h-8 w-auto object-contain mb-3 opacity-90" />
+              <div className="flex items-center gap-3 mb-3">
+                <Image src="/logo-white.png" alt="Kawailoa" width={110} height={40} className="h-8 w-auto object-contain opacity-90" />
+                <span className="h-6 w-px bg-white/30" />
+                <BrandLogo brand={theme} className="h-8 max-w-32" />
+              </div>
               <h1 className="text-3xl md:text-4xl font-black text-white leading-tight">
                 {brandName}
               </h1>
@@ -67,7 +55,7 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
               </p>
             </div>
           </div>
-        </div>
+        </BrandBackdrop>
 
         <main className="container px-4 md:px-6 py-8 md:py-10">
           {catalogs.length > 0 ? (

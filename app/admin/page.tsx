@@ -14,10 +14,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Upload, FileText, Trash2, ExternalLink, Plus, Package, ImageIcon,
   X, Pencil, Search, Star, Tag, Layers, SlidersHorizontal,
-  Megaphone, BookOpen, Share2, Play, Palette, Link2,
+  Megaphone,
   Users, UserCheck, UserX, TrendingUp, Building2, LogOut,
   ClipboardList, Download, Calendar, ChevronLeft, Menu, BarChart2, ArrowUpDown,
-  Inbox, Repeat, KeyRound, Route, MapPin, CheckCircle2, Loader2,
+  Inbox, Repeat, KeyRound, Route, MapPin, CheckCircle2, Loader2, GraduationCap,
 } from "lucide-react"
 import {
   Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
@@ -37,10 +37,8 @@ import {
   resetClientPassword, formatCnpj, maskCnpj, type Client,
 } from "@/lib/clients"
 import * as XLSX from "xlsx"
-import {
-  getMarketingMaterials, addMaterial, updateMaterial, deleteMaterial,
-  MATERIAL_TYPES, type MarketingMaterial, type MaterialType,
-} from "@/lib/marketing"
+import { getMarketingMaterials, type MarketingMaterial } from "@/lib/marketing"
+import { MaterialsManager } from "@/components/admin/materials-manager"
 import {
   getCatalogs, addCatalog, updateCatalog, deleteCatalog, type CatalogItem,
 } from "@/lib/catalogs"
@@ -58,22 +56,13 @@ import type { LucideIcon } from "lucide-react"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-const MATERIAL_TYPE_CONFIG: Record<string, { icon: LucideIcon; color: string; bg: string }> = {
-  "Fotos de Produto": { icon: ImageIcon,  color: "text-blue-600",   bg: "bg-blue-50" },
-  "Campanha":         { icon: Megaphone,  color: "text-orange-600", bg: "bg-orange-50" },
-  "Lookbook":         { icon: BookOpen,   color: "text-violet-600", bg: "bg-violet-50" },
-  "Mídias Sociais":   { icon: Share2,     color: "text-pink-600",   bg: "bg-pink-50" },
-  "Vídeos":           { icon: Play,       color: "text-green-600",  bg: "bg-green-50" },
-  "Guia de Estilo":   { icon: Palette,    color: "text-teal-600",   bg: "bg-teal-50" },
-  "Outros":           { icon: FileText,   color: "text-slate-600",  bg: "bg-slate-50" },
-}
-
 // ─── Component ───────────────────────────────────────────────────────────────
 
 const ADMIN_TABS = [
   { value: "products",    label: "Produtos",     icon: Package },
   { value: "catalogs",    label: "Catálogos",    icon: FileText },
   { value: "marketing",   label: "Marketing",    icon: Megaphone },
+  { value: "treinamentos", label: "Treinamentos", icon: GraduationCap },
   { value: "leads",       label: "Leads",        icon: Inbox },
   { value: "clientes",    label: "Clientes",     icon: Users },
   { value: "rotas",       label: "Rotas",        icon: Route },
@@ -615,16 +604,9 @@ export default function AdminPage() {
   const [pVariations, setPVariations] = useState<Omit<ProductVariation, "id">[]>([{ size: "", color: "", stock: 0 }])
   const [pFeatured, setPFeatured] = useState(false)
 
-  // ── Marketing state ────────────────────────────────────────────────────────
+  // ── Marketing / Treinamentos ───────────────────────────────────────────────
   const [materials, setMaterials] = useState<MarketingMaterial[]>([])
-  const [editingMaterial, setEditingMaterial] = useState<MarketingMaterial | null>(null)
-  const [mBrand, setMBrand] = useState("")
-  const [mType, setMType] = useState<MaterialType | "">("")
-  const [mTitle, setMTitle] = useState("")
-  const [mDescription, setMDescription] = useState("")
-  const [mLink, setMLink] = useState("")
-  const [mCollection, setMCollection] = useState("")
-  const [isUploadingMaterial, setIsUploadingMaterial] = useState(false)
+  const reloadMaterials = async () => { setMaterials(await getMarketingMaterials()) }
 
   // ── Leads state ────────────────────────────────────────────────────────────
   const [leads, setLeads] = useState<Lead[]>([])
@@ -855,18 +837,6 @@ export default function AdminPage() {
     finally { setIsUploadingCatalog(false) }
   }
 
-  const handleMaterialFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; e.target.value = ""
-    if (!file) return
-    setIsUploadingMaterial(true)
-    try {
-      const up = await uploadFile("file", file)
-      setMLink(up.url)
-      if (!mTitle) setMTitle(file.name.replace(/\.[^/.]+$/, ""))
-    } catch (err) { alert(err instanceof Error ? err.message : "Falha no upload") }
-    finally { setIsUploadingMaterial(false) }
-  }
-
   const resetCatalogForm = () => {
     setEditingCatalog(null)
     setSelectedBrand(""); setTitle(""); setDescription(""); setFileUrl(""); setFileName("")
@@ -968,35 +938,6 @@ export default function AdminPage() {
 
   const activeFiltersCount = [filterBrand !== "all", filterCategory !== "all", filterStock !== "all", filterFeatured !== "all", !!productSearch].filter(Boolean).length
   const clearFilters = () => { setProductSearch(""); setFilterBrand("all"); setFilterCategory("all"); setFilterStock("all"); setFilterFeatured("all") }
-
-  // ── Marketing handlers ─────────────────────────────────────────────────────
-  const resetMaterialForm = () => {
-    setEditingMaterial(null)
-    setMBrand(""); setMType(""); setMTitle(""); setMDescription(""); setMLink(""); setMCollection("")
-  }
-
-  const loadMaterialForEdit = (m: MarketingMaterial) => {
-    setEditingMaterial(m)
-    setMBrand(m.brand); setMType(m.type); setMTitle(m.title)
-    setMDescription(m.description); setMLink(m.link); setMCollection(m.collection)
-  }
-
-  const handleAddMaterial = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!mBrand || !mType || !mTitle || !mLink) { alert("Preencha marca, tipo, título e link"); return }
-    if (editingMaterial) {
-      await updateMaterial(editingMaterial.id, { brand: mBrand, type: mType as MaterialType, title: mTitle, description: mDescription, link: mLink, collection: mCollection })
-    } else {
-      await addMaterial({ brand: mBrand, type: mType as MaterialType, title: mTitle, description: mDescription, link: mLink, collection: mCollection })
-    }
-    setMaterials(await getMarketingMaterials()); resetMaterialForm()
-  }
-
-  const handleDeleteMaterial = async (id: string) => {
-    if (confirm("Remover este material?")) { await deleteMaterial(id); setMaterials(await getMarketingMaterials()) }
-  }
-
-  const materialsByBrand = CATALOG_MARKETING_BRANDS.map((brand) => ({ brand, items: materials.filter((m) => m.brand === brand) }))
 
   // ── Leads handlers ─────────────────────────────────────────────────────────
   const handleLeadStatusChange = async (id: string, status: LeadStatus) => {
@@ -1233,6 +1174,7 @@ export default function AdminPage() {
               <div className="hidden sm:flex items-center gap-2">
                 <Button variant="ghost" size="sm" asChild><Link href="/catalogs">Catálogos</Link></Button>
                 <Button variant="ghost" size="sm" asChild><Link href="/marketing">Marketing</Link></Button>
+                <Button variant="ghost" size="sm" asChild><Link href="/treinamentos">Treinamentos</Link></Button>
                 <Button variant="ghost" size="sm" asChild><Link href="/pronta-entrega/produtos">Loja</Link></Button>
                 <Button variant="outline" size="sm" asChild><Link href="/">← Site</Link></Button>
               </div>
@@ -1256,6 +1198,7 @@ export default function AdminPage() {
               {[
                 { label: "Ver Catálogos", href: "/catalogs" },
                 { label: "Ver Marketing", href: "/marketing" },
+                { label: "Ver Treinamentos", href: "/treinamentos" },
                 { label: "Ver Loja",      href: "/pronta-entrega/produtos" },
                 { label: "← Voltar ao Site", href: "/" },
               ].map(({ label, href }) => (
@@ -1592,106 +1535,14 @@ export default function AdminPage() {
                 MARKETING TAB
             ═══════════════════════════════════════════════════════════════ */}
             <TabsContent value="marketing">
-              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Material de Marketing</h2><p className="text-sm text-muted-foreground">Envie um arquivo ou cole um link de Drive, OneDrive ou Dropbox para os clientes acessarem</p></div>
-              <div className="grid gap-6 lg:grid-cols-2">
-                {/* Add / Edit form */}
-                <Card className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-3 pt-5 px-5">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
-                        {editingMaterial ? <><Pencil className="h-4 w-4" />Editar Material</> : <><Plus className="h-4 w-4" />Adicionar Material</>}
-                      </CardTitle>
-                      {editingMaterial && <Button variant="outline" size="sm" onClick={resetMaterialForm}>Cancelar</Button>}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="px-5 pb-5">
-                    <form onSubmit={handleAddMaterial} className="space-y-4">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Marca <span className="text-destructive">*</span></Label>
-                          <Select value={mBrand} onValueChange={setMBrand}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{CATALOG_MARKETING_BRANDS.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}</SelectContent></Select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Tipo <span className="text-destructive">*</span></Label>
-                          <Select value={mType} onValueChange={(v) => setMType(v as MaterialType)}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{MATERIAL_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select>
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Título <span className="text-destructive">*</span></Label>
-                        <Input value={mTitle} onChange={(e) => setMTitle(e.target.value)} placeholder="Ex: Lookbook Verão 2025" className="h-9" />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Coleção / Temporada</Label>
-                        <Input value={mCollection} onChange={(e) => setMCollection(e.target.value)} placeholder="Ex: Verão 2025" className="h-9" />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Descrição</Label>
-                        <Textarea value={mDescription} onChange={(e) => setMDescription(e.target.value)} placeholder="Descrição do material (opcional)" rows={2} className="resize-none" />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Arquivo do Material</Label>
-                        <label className={`flex flex-col items-center justify-center w-full h-20 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingMaterial ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
-                          <div className="flex flex-col items-center gap-1 text-muted-foreground">
-                            <Upload className="h-4 w-4" />
-                            <span className="text-xs font-medium">
-                              {isUploadingMaterial ? "Enviando..." : mLink ? "Arquivo enviado ✓" : "Clique para enviar um arquivo"}
-                            </span>
-                          </div>
-                          <input type="file" onChange={handleMaterialFileChange} disabled={isUploadingMaterial} className="hidden" />
-                        </label>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Link do Material <span className="text-destructive">*</span></Label>
-                        <div className="relative">
-                          <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
-                          <Input value={mLink} onChange={(e) => setMLink(e.target.value)} placeholder="https://drive.google.com/..." className="h-9 pl-9" />
-                        </div>
-                        <p className="text-xs text-muted-foreground/60">Preenchido automaticamente ao enviar um arquivo, ou cole um link de Drive, OneDrive, Dropbox etc.</p>
-                      </div>
-                      <Button type="submit" className="w-full bg-[#0F172A] hover:bg-[#1E293B] text-white">
-                        {editingMaterial ? <><Pencil className="mr-2 h-4 w-4" />Salvar Alterações</> : <><Plus className="mr-2 h-4 w-4" />Adicionar Material</>}
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
+              <MaterialsManager section="marketing" materials={materials} onChanged={reloadMaterials} uploadFile={uploadFile} />
+            </TabsContent>
 
-                {/* Materials list */}
-                <Card className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><Megaphone className="h-4 w-4" />Materiais ({materials.length})</CardTitle></CardHeader>
-                  <CardContent className="px-5 pb-5">
-                    {materialsByBrand.map(({ brand, items }) => (
-                      <div key={brand} className="mb-5 last:mb-0">
-                        <div className="flex items-center gap-2 mb-2"><span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{brand}</span><span className="text-[10px] bg-muted text-muted-foreground rounded-full px-1.5 py-0.5">{items.length}</span></div>
-                        {items.length === 0 ? <p className="text-xs text-muted-foreground/50 italic pl-1">Nenhum material</p> : (
-                          <div className="space-y-1.5">
-                            {items.map((material) => {
-                              const cfg = MATERIAL_TYPE_CONFIG[material.type] ?? MATERIAL_TYPE_CONFIG["Outros"]
-                              const Icon = cfg.icon
-                              return (
-                                <div key={material.id} className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors">
-                                  <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                                    <span className={`inline-flex items-center justify-center h-7 w-7 rounded-md shrink-0 ${cfg.bg}`}><Icon className={`h-3.5 w-3.5 ${cfg.color}`} /></span>
-                                    <div className="min-w-0">
-                                      <p className="font-medium text-sm text-[#0F172A] truncate">{material.title}</p>
-                                      <p className="text-xs text-muted-foreground">{material.type}{material.collection && ` · ${material.collection}`}</p>
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <Button variant="ghost" size="icon" className="h-7 w-7" asChild><a href={material.link} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3.5 w-3.5" /></a></Button>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-muted" onClick={() => loadMaterialForEdit(material)}><Pencil className="h-3.5 w-3.5" /></Button>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteMaterial(material.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                                  </div>
-                                </div>
-                              )
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    {materials.length === 0 && <div className="text-center py-8 text-muted-foreground"><Megaphone className="h-8 w-8 mx-auto mb-2 opacity-30" /><p className="text-sm">Nenhum material adicionado ainda</p></div>}
-                  </CardContent>
-                </Card>
-              </div>
+            {/* ═══════════════════════════════════════════════════════════════
+                TREINAMENTOS TAB
+            ═══════════════════════════════════════════════════════════════ */}
+            <TabsContent value="treinamentos">
+              <MaterialsManager section="treinamentos" materials={materials} onChanged={reloadMaterials} uploadFile={uploadFile} />
             </TabsContent>
 
             {/* ═══════════════════════════════════════════════════════════════

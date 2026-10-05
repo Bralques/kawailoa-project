@@ -1,6 +1,6 @@
 import { supabase } from "./supabase"
 
-export const MATERIAL_TYPES = [
+export const MARKETING_TYPES = [
   "Fotos de Produto",
   "Campanha",
   "Lookbook",
@@ -10,7 +10,58 @@ export const MATERIAL_TYPES = [
   "Outros",
 ] as const
 
+/** Types that belong to the Treinamentos area (collection videos etc.). */
+export const TRAINING_TYPES = [
+  "Vídeo de Coleção",
+  "Apresentação de Coleção",
+  "Treinamento de Produto",
+] as const
+
+export const MATERIAL_TYPES = [...MARKETING_TYPES, ...TRAINING_TYPES] as const
+
 export type MaterialType = (typeof MATERIAL_TYPES)[number]
+
+export type MaterialSection = "marketing" | "treinamentos"
+
+export const SECTION_TYPES: Record<MaterialSection, readonly MaterialType[]> = {
+  marketing: MARKETING_TYPES,
+  treinamentos: TRAINING_TYPES,
+}
+
+/** The section is derived from the type, so no extra column is needed. */
+export function materialSection(type: string): MaterialSection {
+  return (TRAINING_TYPES as readonly string[]).includes(type) ? "treinamentos" : "marketing"
+}
+
+/** Folder name used to group materials inside a brand. */
+export const NO_COLLECTION = "Geral"
+
+export function collectionOf(m: { collection: string }): string {
+  return m.collection.trim().replace(/\s+/g, " ") || NO_COLLECTION
+}
+
+/**
+ * Grouping key for folders: "Verão 26 27" and "verao 26 27" land in the
+ * same folder.
+ */
+export function collectionKey(m: { collection: string }): string {
+  return collectionOf(m).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+}
+
+/**
+ * Groups materials (newest first) into folders by collection. The folder
+ * keeps the spelling of its most recent item.
+ */
+export function groupByCollection<T extends { collection: string }>(items: T[]): { name: string; items: T[] }[] {
+  const map = new Map<string, { name: string; items: T[] }>()
+  for (const m of items) {
+    const key = collectionKey(m)
+    const folder = map.get(key) ?? { name: collectionOf(m), items: [] }
+    folder.items.push(m)
+    map.set(key, folder)
+  }
+  return [...map.values()]
+}
 
 export interface MarketingMaterial {
   id: string

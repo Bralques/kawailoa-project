@@ -3,11 +3,12 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookOpen, Megaphone, Package, ClipboardList, Menu, X } from "lucide-react"
+import { BookOpen, Megaphone, GraduationCap, Package, ClipboardList, Menu, X } from "lucide-react"
 
 const TABS = [
   { label: "Catálogos",      href: "/catalogs",       icon: BookOpen },
   { label: "Marketing",      href: "/marketing",      icon: Megaphone },
+  { label: "Treinamentos",   href: "/treinamentos",   icon: GraduationCap },
   { label: "Pronta Entrega", href: "/pronta-entrega/produtos", icon: Package },
   { label: "Pedidos",        href: "/pedidos",        icon: ClipboardList },
 ]
