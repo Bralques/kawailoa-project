@@ -122,8 +122,8 @@ export default function CatalogsPage() {
               </div>
             </div>
             <Button asChild size="sm" className="shrink-0 w-full sm:w-auto">
-              <Link href="/pronta-entrega/produtos">
-                Acessar loja
+              <Link href="https://b2b.surfco.com.br" target="_blank" rel="noopener noreferrer">
+                Acessar Portal B2B
                 <ExternalLink className="ml-2 h-3.5 w-3.5" />
               </Link>
             </Button>
