@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { STORE_BRANDS, CATEGORIES } from "@/lib/products"
+import { STORE_BRANDS, CATEGORIES, getSubcategories } from "@/lib/products"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -11,10 +11,12 @@ import { X, SlidersHorizontal } from "lucide-react"
 interface ProductFiltersProps {
   selectedBrands: string[]
   selectedCategories: string[]
+  selectedSubcategories: string[]
   priceRange: [number, number]
   maxPrice: number
   onBrandsChange: (brands: string[]) => void
   onCategoriesChange: (categories: string[]) => void
+  onSubcategoriesChange: (subcategories: string[]) => void
   onPriceRangeChange: (range: [number, number]) => void
   onClearFilters: () => void
 }
@@ -22,16 +24,18 @@ interface ProductFiltersProps {
 export function ProductFilters({
   selectedBrands,
   selectedCategories,
+  selectedSubcategories,
   priceRange,
   maxPrice,
   onBrandsChange,
   onCategoriesChange,
+  onSubcategoriesChange,
   onPriceRangeChange,
   onClearFilters,
 }: ProductFiltersProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  const hasFilters = selectedBrands.length > 0 || selectedCategories.length > 0 || priceRange[0] > 0 || priceRange[1] < maxPrice
+  const hasFilters = selectedBrands.length > 0 || selectedCategories.length > 0 || selectedSubcategories.length > 0 || priceRange[0] > 0 || priceRange[1] < maxPrice
 
   const toggleBrand = (brand: string) => {
     if (selectedBrands.includes(brand)) {
@@ -46,6 +50,14 @@ export function ProductFilters({
       onCategoriesChange(selectedCategories.filter((c) => c !== category))
     } else {
       onCategoriesChange([...selectedCategories, category])
+    }
+  }
+
+  const toggleSubcategory = (subcategory: string) => {
+    if (selectedSubcategories.includes(subcategory)) {
+      onSubcategoriesChange(selectedSubcategories.filter((s) => s !== subcategory))
+    } else {
+      onSubcategoriesChange([...selectedSubcategories, subcategory])
     }
   }
 
@@ -80,13 +92,29 @@ export function ProductFilters({
         <h4 className="font-semibold text-sm text-[#0F172A] mb-3">Categorias</h4>
         <div className="space-y-2.5">
           {CATEGORIES.map((category) => (
-            <div key={category} className="flex items-center gap-2.5">
-              <Checkbox
-                id={`cat-${category}`}
-                checked={selectedCategories.includes(category)}
-                onCheckedChange={() => toggleCategory(category)}
-              />
-              <Label htmlFor={`cat-${category}`} className="text-sm cursor-pointer">{category}</Label>
+            <div key={category}>
+              <div className="flex items-center gap-2.5">
+                <Checkbox
+                  id={`cat-${category}`}
+                  checked={selectedCategories.includes(category)}
+                  onCheckedChange={() => toggleCategory(category)}
+                />
+                <Label htmlFor={`cat-${category}`} className="text-sm cursor-pointer">{category}</Label>
+              </div>
+              {getSubcategories(category).length > 0 && (
+                <div className="mt-2.5 ml-6 space-y-2.5">
+                  {getSubcategories(category).map((subcategory) => (
+                    <div key={subcategory} className="flex items-center gap-2.5">
+                      <Checkbox
+                        id={`subcat-${subcategory}`}
+                        checked={selectedSubcategories.includes(subcategory)}
+                        onCheckedChange={() => toggleSubcategory(subcategory)}
+                      />
+                      <Label htmlFor={`subcat-${subcategory}`} className="text-sm text-muted-foreground cursor-pointer">{subcategory}</Label>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -122,7 +150,7 @@ export function ProductFilters({
           <SlidersHorizontal className="h-4 w-4" />
           Filtros
           {hasFilters && (
-            <Badge count={selectedBrands.length + selectedCategories.length} />
+            <Badge count={selectedBrands.length + selectedCategories.length + selectedSubcategories.length} />
           )}
         </Button>
       </div>

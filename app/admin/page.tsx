@@ -29,7 +29,7 @@ import { useRouter } from "next/navigation"
 import { useState, useEffect } from "react"
 import { logout } from "@/lib/auth"
 import {
-  BRANDS, STORE_BRANDS, CATALOG_MARKETING_BRANDS, CATEGORIES, getProducts, addProduct, deleteProduct,
+  BRANDS, STORE_BRANDS, CATALOG_MARKETING_BRANDS, CATEGORIES, getSubcategories, getProducts, addProduct, deleteProduct,
   updateProduct, formatPrice, type Product, type ProductVariation,
 } from "@/lib/products"
 import {
@@ -597,6 +597,7 @@ export default function AdminPage() {
   const [pName, setPName] = useState("")
   const [pBrand, setPBrand] = useState("")
   const [pCategory, setPCategory] = useState("")
+  const [pSubcategory, setPSubcategory] = useState("")
   const [pDescription, setPDescription] = useState("")
   const [pPrice, setPPrice] = useState("")
   const [pImages, setPImages] = useState<string[]>([])
@@ -878,13 +879,13 @@ export default function AdminPage() {
 
   // ── Product handlers ───────────────────────────────────────────────────────
   const resetProductForm = () => {
-    setPName(""); setPBrand(""); setPCategory(""); setPDescription(""); setPPrice("")
+    setPName(""); setPBrand(""); setPCategory(""); setPSubcategory(""); setPDescription(""); setPPrice("")
     setPImages([]); setPVariations([{ size: "", color: "", stock: 0 }])
     setPFeatured(false); setEditingProduct(null); setShowProductForm(false)
   }
 
   const loadProductForEdit = (product: Product) => {
-    setPName(product.name); setPBrand(product.brand); setPCategory(product.category)
+    setPName(product.name); setPBrand(product.brand); setPCategory(product.category); setPSubcategory(product.subcategory)
     setPDescription(product.description); setPPrice(product.price.toString())
     setPImages(product.images); setPVariations(product.variations.map((v) => ({ size: v.size, color: v.color, stock: v.stock })))
     setPFeatured(product.featured); setEditingProduct(product); setShowProductForm(true)
@@ -897,7 +898,8 @@ export default function AdminPage() {
     const validImages = pImages.filter((img) => img.trim() !== "")
     const validVariations = pVariations.filter((v) => v.size.trim() !== "" || v.color.trim() !== "").map((v) => ({ ...v, id: Date.now().toString() + Math.random().toString(36).substring(2, 9) }))
     if (validVariations.length === 0) { alert("Adicione pelo menos uma variação (tamanho/cor)"); return }
-    const payload = { name: pName, brand: pBrand, category: pCategory, description: pDescription, price: parseFloat(pPrice), images: validImages, variations: validVariations, featured: pFeatured }
+    const subcategory = getSubcategories(pCategory).includes(pSubcategory) ? pSubcategory : ""
+    const payload = { name: pName, brand: pBrand, category: pCategory, subcategory, description: pDescription, price: parseFloat(pPrice), images: validImages, variations: validVariations, featured: pFeatured }
     if (editingProduct) { await updateProduct(editingProduct.id, payload) } else { await addProduct(payload) }
     setProducts(await getProducts()); resetProductForm()
     alert(editingProduct ? "Produto atualizado!" : "Produto adicionado!")
@@ -928,7 +930,7 @@ export default function AdminPage() {
 
   const filteredProducts = products.filter((p) => {
     const totalStock = p.variations.reduce((s, v) => s + v.stock, 0)
-    const matchesSearch = !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase()) || p.brand.toLowerCase().includes(productSearch.toLowerCase()) || p.category.toLowerCase().includes(productSearch.toLowerCase())
+    const matchesSearch = !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase()) || p.brand.toLowerCase().includes(productSearch.toLowerCase()) || p.category.toLowerCase().includes(productSearch.toLowerCase()) || p.subcategory.toLowerCase().includes(productSearch.toLowerCase())
     const matchesBrand = filterBrand === "all" || p.brand === filterBrand
     const matchesCategory = filterCategory === "all" || p.category === filterCategory
     const matchesStock = filterStock === "all" || (filterStock === "in-stock" && totalStock > 0) || (filterStock === "out-of-stock" && totalStock === 0) || (filterStock === "low-stock" && totalStock > 0 && totalStock <= 5)
@@ -1374,8 +1376,14 @@ export default function AdminPage() {
                             </div>
                             <div className="space-y-1.5">
                               <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Categoria <span className="text-destructive">*</span></Label>
-                              <Select value={pCategory} onValueChange={setPCategory}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+                              <Select value={pCategory} onValueChange={(c) => { setPCategory(c); setPSubcategory("") }}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
                             </div>
+                            {getSubcategories(pCategory).length > 0 && (
+                              <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Subcategoria</Label>
+                                <Select value={pSubcategory} onValueChange={setPSubcategory}><SelectTrigger className="h-9"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{getSubcategories(pCategory).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>
+                              </div>
+                            )}
                           </CardContent>
                         </Card>
 
@@ -1444,7 +1452,7 @@ export default function AdminPage() {
                               {product.featured && <span className="text-[10px] font-bold uppercase bg-[#22D3EE]/10 text-[#22D3EE] px-1.5 py-0.5 rounded border border-[#22D3EE]/20">Destaque</span>}
                             </div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                              <span className="font-medium text-foreground/70">{product.brand}</span><span>·</span><span>{product.category}</span><span>·</span>
+                              <span className="font-medium text-foreground/70">{product.brand}</span><span>·</span><span>{product.category}{product.subcategory && ` › ${product.subcategory}`}</span><span>·</span>
                               <span className="font-semibold text-[#0F172A]">{formatPrice(product.price)}</span><span>·</span>
                               <span className={totalStock === 0 ? "text-destructive font-medium" : ""}>{totalStock} em estoque</span><span>·</span>
                               <span>{product.variations.length} variação{product.variations.length !== 1 ? "ões" : ""}</span>

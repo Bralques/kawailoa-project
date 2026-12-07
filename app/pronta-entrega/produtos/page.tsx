@@ -21,6 +21,10 @@ function ProdutosContent() {
     const category = searchParams.get("categoria")
     return category ? [category] : []
   })
+  const [selectedSubcategories, setSelectedSubcategories] = useState<string[]>(() => {
+    const subcategory = searchParams.get("subcategoria")
+    return subcategory ? [subcategory] : []
+  })
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000])
   const [sortBy, setSortBy] = useState("newest")
   const [mounted, setMounted] = useState(false)
@@ -47,8 +51,12 @@ function ProdutosContent() {
     if (selectedBrands.length > 0) {
       result = result.filter((p) => selectedBrands.includes(p.brand))
     }
-    if (selectedCategories.length > 0) {
-      result = result.filter((p) => selectedCategories.includes(p.category))
+    // A checked category matches all of its products; a checked subcategory
+    // matches only that subcategory. Either one is enough.
+    if (selectedCategories.length > 0 || selectedSubcategories.length > 0) {
+      result = result.filter(
+        (p) => selectedCategories.includes(p.category) || selectedSubcategories.includes(p.subcategory),
+      )
     }
     result = result.filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1])
 
@@ -69,11 +77,12 @@ function ProdutosContent() {
     }
 
     return result
-  }, [products, selectedBrands, selectedCategories, priceRange, sortBy])
+  }, [products, selectedBrands, selectedCategories, selectedSubcategories, priceRange, sortBy])
 
   const clearFilters = () => {
     setSelectedBrands([])
     setSelectedCategories([])
+    setSelectedSubcategories([])
     setPriceRange([0, maxPrice])
   }
 
@@ -116,10 +125,12 @@ function ProdutosContent() {
             <ProductFilters
               selectedBrands={selectedBrands}
               selectedCategories={selectedCategories}
+              selectedSubcategories={selectedSubcategories}
               priceRange={priceRange}
               maxPrice={maxPrice}
               onBrandsChange={setSelectedBrands}
               onCategoriesChange={setSelectedCategories}
+              onSubcategoriesChange={setSelectedSubcategories}
               onPriceRangeChange={setPriceRange}
               onClearFilters={clearFilters}
             />

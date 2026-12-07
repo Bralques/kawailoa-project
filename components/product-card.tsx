@@ -41,7 +41,7 @@ export function ProductCard({ product }: ProductCardProps) {
           )}
         </div>
         <div className="p-4">
-          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">{product.category}</p>
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">{product.subcategory || product.category}</p>
           <h3 className="font-semibold text-foreground text-sm leading-tight mb-2 line-clamp-2 group-hover:text-[#F59E0B] transition-colors">
             {product.name}
           </h3>

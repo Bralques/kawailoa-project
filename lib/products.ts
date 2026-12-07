@@ -12,6 +12,8 @@ export interface Product {
   name: string
   brand: string
   category: string
+  /** Empty when the category has no subcategories (see SUBCATEGORIES). */
+  subcategory: string
   description: string
   price: number
   images: string[]
@@ -52,11 +54,21 @@ export const CATEGORIES = [
   "Infantil",
 ] as const
 
+/** Optional second level under a category, e.g. Acessorios › Oculos. */
+export const SUBCATEGORIES: Partial<Record<(typeof CATEGORIES)[number], readonly string[]>> = {
+  Acessorios: ["Oculos", "Mochila", "Bone", "Meia", "Carteira"],
+}
+
+export function getSubcategories(category: string): readonly string[] {
+  return SUBCATEGORIES[category as (typeof CATEGORIES)[number]] ?? []
+}
+
 type ProductRow = {
   id: string
   name: string
   brand: string
   category: string
+  subcategory: string | null
   description: string
   price: number
   images: string[]
@@ -71,6 +83,7 @@ function rowToProduct(row: ProductRow): Product {
     name: row.name,
     brand: row.brand,
     category: row.category,
+    subcategory: row.subcategory ?? "",
     description: row.description,
     price: row.price,
     images: row.images ?? [],
@@ -96,6 +109,7 @@ export async function addProduct(product: Omit<Product, "id" | "createdAt">): Pr
       name: product.name,
       brand: product.brand,
       category: product.category,
+      subcategory: product.subcategory || null,
       description: product.description,
       price: product.price,
       images: product.images,
@@ -113,6 +127,7 @@ export async function updateProduct(id: string, updates: Partial<Omit<Product, "
   if (updates.name        !== undefined) dbUpdates.name        = updates.name
   if (updates.brand       !== undefined) dbUpdates.brand       = updates.brand
   if (updates.category    !== undefined) dbUpdates.category    = updates.category
+  if (updates.subcategory !== undefined) dbUpdates.subcategory = updates.subcategory || null
   if (updates.description !== undefined) dbUpdates.description = updates.description
   if (updates.price       !== undefined) dbUpdates.price       = updates.price
   if (updates.images      !== undefined) dbUpdates.images      = updates.images

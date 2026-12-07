@@ -165,7 +165,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 </Badge>
                 <h1 className="text-3xl font-black text-[#0F172A] mb-2">{product.name}</h1>
                 <p className="text-sm text-muted-foreground uppercase tracking-wider">
-                  {product.category}
+                  {product.category}{product.subcategory && ` · ${product.subcategory}`}
                 </p>
               </div>
 
