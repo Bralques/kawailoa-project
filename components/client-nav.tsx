@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { BookOpen, Megaphone, GraduationCap, Package, ClipboardList, Menu, X } from "lucide-react"
 
 const TABS = [
-  { label: "Catálogos",      href: "/catalogs",       icon: BookOpen },
+  { label: "Catálogos / Planilhas", href: "/catalogs", icon: BookOpen },
   { label: "Marketing",      href: "/marketing",      icon: Megaphone },
   { label: "Treinamentos",   href: "/treinamentos",   icon: GraduationCap },
   { label: "Pronta Entrega", href: "https://b2b.surfco.com.br", icon: Package, external: true },

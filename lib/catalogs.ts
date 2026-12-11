@@ -10,6 +10,17 @@ export interface CatalogItem {
   createdAt: string
 }
 
+const SPREADSHEET_EXTENSIONS = ["xlsx", "xls", "xlsm", "csv", "ods"]
+
+/** Catalog entries can be PDFs or spreadsheets; the file extension tells them apart. */
+export function isSpreadsheet(fileNameOrUrl: string): boolean {
+  const ext = fileNameOrUrl.split("?")[0].split(".").pop()?.toLowerCase() ?? ""
+  return SPREADSHEET_EXTENSIONS.includes(ext)
+}
+
+export const CATALOG_FILE_ACCEPT =
+  "application/pdf,.xlsx,.xls,.xlsm,.csv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+
 type CatalogRow = {
   id: string
   brand: string

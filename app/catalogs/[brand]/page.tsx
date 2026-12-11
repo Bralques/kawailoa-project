@@ -3,10 +3,10 @@
 import Image from "next/image"
 import { ProtectedRoute } from "@/components/protected-route"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, FileText, ExternalLink, BookOpen } from "lucide-react"
+import { ArrowLeft, FileText, FileSpreadsheet, ExternalLink, Download, BookOpen } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState, use } from "react"
-import { getCatalogsByBrand, type CatalogItem } from "@/lib/catalogs"
+import { getCatalogsByBrand, isSpreadsheet, type CatalogItem } from "@/lib/catalogs"
 import { getBrandTheme, DEFAULT_BRAND_THEME } from "@/lib/brand-themes"
 import { BrandBackdrop, BrandLogo } from "@/components/brand-banner"
 
@@ -50,8 +50,8 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
               </h1>
               <p className="text-sm text-white/70">
                 {catalogs.length > 0
-                  ? `${catalogs.length} catálogo${catalogs.length > 1 ? "s" : ""} disponíve${catalogs.length > 1 ? "is" : "l"}`
-                  : "Nenhum catálogo disponível no momento"}
+                  ? `${catalogs.length} arquivo${catalogs.length > 1 ? "s" : ""} disponíve${catalogs.length > 1 ? "is" : "l"}`
+                  : "Nenhum catálogo ou planilha disponível no momento"}
               </p>
             </div>
           </div>
@@ -60,7 +60,9 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
         <main className="container px-4 md:px-6 py-8 md:py-10">
           {catalogs.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {catalogs.map((catalog) => (
+              {catalogs.map((catalog) => {
+                const sheet = isSpreadsheet(catalog.fileName || catalog.fileUrl)
+                return (
                 <div
                   key={catalog.id}
                   className="group rounded-xl overflow-hidden border border-border/60 bg-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col"
@@ -68,7 +70,9 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
                   {/* Document cover */}
                   <div className={`bg-linear-to-br ${theme.banner} h-36 relative flex flex-col items-center justify-center gap-2 overflow-hidden p-4`}>
                     <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(255,255,255,0.03)_10px,rgba(255,255,255,0.03)_20px)]" />
-                    <FileText className="h-10 w-10 text-white/80 relative z-10" />
+                    {sheet
+                      ? <FileSpreadsheet className="h-10 w-10 text-white/80 relative z-10" />
+                      : <FileText className="h-10 w-10 text-white/80 relative z-10" />}
                     <p className="relative z-10 text-white font-bold text-sm text-center line-clamp-2 leading-snug px-2">
                       {catalog.title}
                     </p>
@@ -95,24 +99,26 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
                         href={catalog.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        download={sheet ? catalog.fileName : undefined}
                         className={`inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold px-3.5 py-2 transition-colors`}
                       >
-                        <ExternalLink className="h-3 w-3" />
-                        Abrir PDF
+                        {sheet ? <Download className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
+                        {sheet ? "Baixar planilha" : "Abrir PDF"}
                       </a>
                     </div>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center mb-4">
                 <BookOpen className="h-8 w-8 text-muted-foreground/40" />
               </div>
-              <h3 className="text-lg font-bold text-foreground mb-1">Nenhum catálogo disponível</h3>
+              <h3 className="text-lg font-bold text-foreground mb-1">Nenhum catálogo ou planilha disponível</h3>
               <p className="text-sm text-muted-foreground mb-6 max-w-sm">
-                Os catálogos de {brandName} serão adicionados em breve pela equipe Kawailoa.
+                Os catálogos e planilhas de {brandName} serão adicionados em breve pela equipe Kawailoa.
               </p>
               <Button asChild variant="outline">
                 <Link href="/catalogs">
