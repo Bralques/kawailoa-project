@@ -77,10 +77,10 @@ export default function CatalogsPage() {
               Área Restrita · Representações Kawailoa
             </p>
             <h2 className="text-2xl md:text-3xl font-black text-[#0F172A] leading-tight">
-              Catálogos e planilhas das marcas
+              Catálogos e tabelas das marcas
             </h2>
             <p className="text-sm text-muted-foreground max-w-lg">
-              Acesse os catálogos em PDF e as planilhas de cada marca. Atualizados pela equipe Kawailoa.
+              Acesse os catálogos em PDF e as tabelas de cada marca. Atualizados pela equipe Kawailoa.
               {totalCatalogs > 0 && (
                 <span className="ml-1 font-medium text-foreground">
                   {totalCatalogs} arquivo{totalCatalogs > 1 ? "s" : ""} disponíve{totalCatalogs > 1 ? "is" : "l"}.
@@ -101,7 +101,7 @@ export default function CatalogsPage() {
                   count={brandCatalogs.length}
                   countLabel={["arquivo", "arquivos"]}
                   lastUpdated={latestDate(brandCatalogs)}
-                  ctaLabel="Ver catálogos e planilhas"
+                  ctaLabel="Ver catálogos e tabelas"
                   icon={BookOpen}
                 />
               )

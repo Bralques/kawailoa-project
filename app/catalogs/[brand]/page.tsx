@@ -51,7 +51,7 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
               <p className="text-sm text-white/70">
                 {catalogs.length > 0
                   ? `${catalogs.length} arquivo${catalogs.length > 1 ? "s" : ""} disponíve${catalogs.length > 1 ? "is" : "l"}`
-                  : "Nenhum catálogo ou planilha disponível no momento"}
+                  : "Nenhum catálogo ou tabela disponível no momento"}
               </p>
             </div>
           </div>
@@ -103,7 +103,7 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
                         className={`inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold px-3.5 py-2 transition-colors`}
                       >
                         {sheet ? <Download className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
-                        {sheet ? "Baixar planilha" : "Abrir PDF"}
+                        {sheet ? "Baixar tabela" : "Abrir PDF"}
                       </a>
                     </div>
                   </div>
@@ -116,9 +116,9 @@ export default function BrandCatalogPage({ params }: { params: Promise<{ brand: 
               <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center mb-4">
                 <BookOpen className="h-8 w-8 text-muted-foreground/40" />
               </div>
-              <h3 className="text-lg font-bold text-foreground mb-1">Nenhum catálogo ou planilha disponível</h3>
+              <h3 className="text-lg font-bold text-foreground mb-1">Nenhum catálogo ou tabela disponível</h3>
               <p className="text-sm text-muted-foreground mb-6 max-w-sm">
-                Os catálogos e planilhas de {brandName} serão adicionados em breve pela equipe Kawailoa.
+                Os catálogos e tabelas de {brandName} serão adicionados em breve pela equipe Kawailoa.
               </p>
               <Button asChild variant="outline">
                 <Link href="/catalogs">

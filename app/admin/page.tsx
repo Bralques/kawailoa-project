@@ -60,7 +60,7 @@ import type { LucideIcon } from "lucide-react"
 
 const ADMIN_TABS = [
   { value: "products",    label: "Produtos",     icon: Package },
-  { value: "catalogs",    label: "Catálogos / Planilhas", icon: FileText },
+  { value: "catalogs",    label: "Catálogos / Tabelas", icon: FileText },
   { value: "marketing",   label: "Marketing",    icon: Megaphone },
   { value: "treinamentos", label: "Treinamentos", icon: GraduationCap },
   { value: "leads",       label: "Leads",        icon: Inbox },
@@ -833,7 +833,7 @@ export default function AdminPage() {
     setIsUploadingCatalog(true)
     try {
       const sheet = isSpreadsheet(file.name)
-      if (!sheet && file.type !== "application/pdf") throw new Error("Envie um PDF ou uma planilha Excel (.xlsx, .xls, .csv)")
+      if (!sheet && file.type !== "application/pdf") throw new Error("Envie um PDF ou uma tabela Excel (.xlsx, .xls, .csv)")
       const up = await uploadFile(sheet ? "sheet" : "pdf", file)
       setFileUrl(up.url); setFileName(file.name)
     } catch (err) { alert(err instanceof Error ? err.message : "Falha no upload") }
@@ -1476,12 +1476,12 @@ export default function AdminPage() {
                 CATÁLOGOS TAB
             ═══════════════════════════════════════════════════════════════ */}
             <TabsContent value="catalogs">
-              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Gerenciar Catálogos / Planilhas</h2><p className="text-sm text-muted-foreground">Adicione catálogos em PDF e planilhas Excel das marcas</p></div>
+              <div className="mb-6"><h2 className="text-xl font-bold text-[#0F172A]">Gerenciar Catálogos / Tabelas</h2><p className="text-sm text-muted-foreground">Adicione catálogos em PDF e tabelas Excel das marcas</p></div>
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card className="border-border/60 shadow-sm">
                   <CardHeader className="pb-3 pt-5 px-5">
                     <CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2">
-                      {editingCatalog ? <><Pencil className="h-4 w-4" />Editar Arquivo</> : <><Upload className="h-4 w-4" />Adicionar Catálogo ou Planilha</>}
+                      {editingCatalog ? <><Pencil className="h-4 w-4" />Editar Arquivo</> : <><Upload className="h-4 w-4" />Adicionar Catálogo ou Tabela</>}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="px-5 pb-5">
@@ -1496,7 +1496,7 @@ export default function AdminPage() {
                           {editingCatalog && <span className="text-muted-foreground font-normal normal-case tracking-normal">(deixe em branco para manter o atual)</span>}
                         </Label>
                         <label className={`flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-xl cursor-pointer transition-all ${isUploadingCatalog ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary/50 hover:bg-primary/5"}`}>
-                          <div className="flex flex-col items-center gap-1 text-muted-foreground">{fileUrl && isSpreadsheet(fileName || fileUrl) ? <FileSpreadsheet className="h-5 w-5" /> : <FileText className="h-5 w-5" />}<span className="text-xs font-medium">{fileUrl ? "Arquivo enviado ✓" : "Clique para selecionar o PDF ou a planilha"}</span>{fileUrl && <span className="text-[10px] text-green-600 font-semibold">Upload concluído</span>}</div>
+                          <div className="flex flex-col items-center gap-1 text-muted-foreground">{fileUrl && isSpreadsheet(fileName || fileUrl) ? <FileSpreadsheet className="h-5 w-5" /> : <FileText className="h-5 w-5" />}<span className="text-xs font-medium">{fileUrl ? "Arquivo enviado ✓" : "Clique para selecionar o PDF ou a tabela"}</span>{fileUrl && <span className="text-[10px] text-green-600 font-semibold">Upload concluído</span>}</div>
                           <input type="file" accept={CATALOG_FILE_ACCEPT} onChange={handleCatalogFileChange} disabled={isUploadingCatalog} className="hidden" />
                         </label>
                         {isUploadingCatalog && <p className="text-xs text-primary animate-pulse">Enviando arquivo...</p>}
@@ -1514,7 +1514,7 @@ export default function AdminPage() {
                 </Card>
 
                 <Card className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><FileText className="h-4 w-4" />Catálogos e Planilhas ({catalogs.length})</CardTitle></CardHeader>
+                  <CardHeader className="pb-3 pt-5 px-5"><CardTitle className="text-sm font-semibold text-[#0F172A] flex items-center gap-2"><FileText className="h-4 w-4" />Catálogos e Tabelas ({catalogs.length})</CardTitle></CardHeader>
                   <CardContent className="px-5 pb-5">
                     {catalogsByBrand.map(({ brand, items }) => (
                       <div key={brand} className="mb-5 last:mb-0">
@@ -1535,7 +1535,7 @@ export default function AdminPage() {
                         )}
                       </div>
                     ))}
-                    {catalogs.length === 0 && <div className="text-center py-8 text-muted-foreground"><FileText className="h-8 w-8 mx-auto mb-2 opacity-30" /><p className="text-sm">Nenhum catálogo ou planilha adicionado ainda</p></div>}
+                    {catalogs.length === 0 && <div className="text-center py-8 text-muted-foreground"><FileText className="h-8 w-8 mx-auto mb-2 opacity-30" /><p className="text-sm">Nenhum catálogo ou tabela adicionado ainda</p></div>}
                   </CardContent>
                 </Card>
               </div>
